@@ -679,7 +679,7 @@ clone_pinned_repo() {
         [[ -n "$NETWORK_PROXY" ]] && git_args=(-c "http.proxy=$NETWORK_PROXY")
         if git init -q "$destination" \
             && git -C "$destination" remote add origin "$url" \
-            && git "${git_args[@]}" -C "$destination" fetch --quiet --depth=1 --no-tags origin "$commit" \
+            && git ${git_args[@]+"${git_args[@]}"} -C "$destination" fetch --quiet --depth=1 --no-tags origin "$commit" \
             && git -C "$destination" checkout --quiet --detach FETCH_HEAD; then
             ok=1
             break

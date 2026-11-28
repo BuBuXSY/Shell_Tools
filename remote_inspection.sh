@@ -16,8 +16,12 @@ if (( plan )); then printf '远程巡检预览\n目标: %s\n仅执行 SSH 只读
 [[ -n "$hosts" ]] || { echo '--host 不能为空' >&2; exit 2; }
 IFS=',' read -r -a targets <<< "$hosts"; failed=0
 for host in "${targets[@]}"; do
+ if [[ "$host" == -* || "$host" =~ [[:space:]] ]]; then
+     printf '无效 SSH 目标: %s\n' "$host" >&2
+     exit 2
+ fi
  output=''; ok=true
- if ! output=$(ssh -o BatchMode=yes -o ConnectTimeout=5 "$host" 'printf "主机: "; hostname; printf "内核: "; uname -r; uptime; df -h /; free -m' 2>&1); then failed=$((failed+1)); ok=false; fi
+ if ! output=$(ssh -o BatchMode=yes -o ConnectTimeout=5 -- "$host" 'printf "主机: "; hostname; printf "内核: "; uname -r; uptime; df -h /; free -m' 2>&1); then failed=$((failed+1)); ok=false; fi
  if [[ "$format" == json ]]; then printf '{"host":"%s","ok":%s,"output":"%s"}\n' "$(json_escape "$host")" "$ok" "$(json_escape "$output")"; else printf '🌐 %s %s\n%s\n' "$host" "$([[ "$ok" == true ]] && echo ✅ || echo ❌)" "$output"; fi
 done
 (( failed == 0 ))

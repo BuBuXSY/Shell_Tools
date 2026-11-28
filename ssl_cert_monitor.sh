@@ -188,7 +188,7 @@ collect_cert_files() {
         }
         TEMP_FILES+=("$find_output")
         find_status=0
-        "${find_prefix[@]}" "$dir" "${find_device[@]}" -type f \( -iname "*.pem" -o -iname "*.crt" -o -iname "*.cer" \) \
+        "${find_prefix[@]}" "$dir" ${find_device[@]+"${find_device[@]}"} -type f \( -iname "*.pem" -o -iname "*.crt" -o -iname "*.cer" \) \
             ! -iname "*key*" ! -iname "*priv*" -print0 > "$find_output" 2>/dev/null \
             || find_status=$?
         while IFS= read -r -d '' cert_file; do
@@ -357,7 +357,7 @@ main() {
 
     echo
     local cert_file
-    for cert_file in "${CERT_FILES[@]}"; do
+    for cert_file in ${CERT_FILES[@]+"${CERT_FILES[@]}"}; do
         check_cert "$cert_file"
     done
 

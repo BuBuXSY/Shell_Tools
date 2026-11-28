@@ -101,7 +101,7 @@ record_failure() {
     local reason="$1"
     local existing
     [[ -n "$reason" ]] || return 0
-    for existing in "${FAILURE_REASONS[@]}"; do
+    for existing in ${FAILURE_REASONS[@]+"${FAILURE_REASONS[@]}"}; do
         [[ "$existing" == "$reason" ]] && return 0
     done
     FAILURE_REASONS+=("$reason")
@@ -118,7 +118,7 @@ print_failure_summary() {
         printf '%s\n' "${YELLOW}原因未能自动判定，请检查系统权限、内核参数支持和备份目录。${RESET}"
     else
         printf '%s\n' "失败/跳过原因："
-        for reason in "${FAILURE_REASONS[@]}"; do
+        for reason in ${FAILURE_REASONS[@]+"${FAILURE_REASONS[@]}"}; do
             printf '  • %s\n' "$reason"
         done
     fi

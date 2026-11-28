@@ -227,7 +227,7 @@ done <<< "$sorted_ips"
 log_info "📋🚀 以下为 DNS 查询频次较高的 IP："
 message="📊 高频 DNS 查询 IP 报告"$'\n'"🕒 时间：$(date '+%F %T')"
 
-for ip in "${ip_array[@]}"; do
+for ip in ${ip_array[@]+"${ip_array[@]}"}; do
     read -r ip_address count _ <<< "$ip"
 
     log_info "🔎 正在查询 IP：$ip_address"

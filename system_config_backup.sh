@@ -233,7 +233,7 @@ collect_configs() {
 
     local extra_paths=()
     read -r -a extra_paths <<< "$EXTRA_PATHS"
-    for path in "${extra_paths[@]}"; do
+    for path in ${extra_paths[@]+"${extra_paths[@]}"}; do
         copy_path "$path"
     done
 }

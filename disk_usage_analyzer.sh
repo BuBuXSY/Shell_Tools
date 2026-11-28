@@ -29,6 +29,10 @@
 # ====================================================
 
 set -euo pipefail
+scan_tmp=''
+trap 'if [[ -n "$scan_tmp" ]]; then rm -f -- "$scan_tmp"; fi' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 # Optional, embedded color initialization: this script remains standalone.
 COLOR_MODE="${COLOR_MODE:-auto}"
@@ -185,26 +189,26 @@ show_top_dirs() {
     section "大目录排行"
     local target
     local output
-    local raw_output
     local scan_status
     for target in "${TARGET_PATHS[@]}"; do
         [[ -d "$target" && -r "$target" && -x "$target" ]] || continue
         info "📁 分析目录：$target"
-        raw_output=$(mktemp "${TMPDIR:-/tmp}/disk-usage-du.XXXXXX") || { warn "无法创建临时文件"; continue; }
+        scan_tmp=$(mktemp "${TMPDIR:-/tmp}/disk-usage-du.XXXXXX") || { warn "无法创建临时文件"; continue; }
         scan_status=0
-        if du -xk -d "$MAX_DEPTH" "$target" > "$raw_output" 2>/dev/null; then
+        if du -xk -d "$MAX_DEPTH" "$target" > "$scan_tmp" 2>/dev/null; then
             :
         else
             scan_status=$?
-            if du -xk "$target" > "$raw_output" 2>/dev/null; then
+            if du -xk "$target" > "$scan_tmp" 2>/dev/null; then
                 warn "当前 du 不支持深度参数，已使用兼容模式：$target"
                 scan_status=0
             fi
         fi
-        output=$(sort -nr "$raw_output" \
+        output=$(sort -nr "$scan_tmp" \
             | head -n "$TOP_N" \
             | awk '{size=$1; $1=""; sub(/^ /, ""); unit="KB"; if (size >= 1099511627776) {size/=1099511627776; unit="PB"} else if (size >= 1073741824) {size/=1073741824; unit="TB"} else if (size >= 1048576) {size/=1048576; unit="GB"} else if (size >= 1024) {size/=1024; unit="MB"} printf "   📦 %8.2f %-2s  %s\n", size, unit, $0}' || true)
-        rm -f -- "$raw_output"
+        rm -f -- "$scan_tmp"
+        scan_tmp=''
         if [[ -n "$output" ]]; then
             printf '%s\n' "$output"
         else
@@ -218,33 +222,33 @@ show_large_files() {
     section "大文件排行"
     local target
     local output
-    local raw_output
     local scan_status
     local -a find_prefix=(find) find_device=(-xdev)
     if [[ "$(uname -s)" == Darwin ]]; then find_prefix=(find -x); find_device=(); fi
     for target in "${TARGET_PATHS[@]}"; do
         [[ -d "$target" && -r "$target" && -x "$target" ]] || continue
         info "🔍 查找目录：$target"
-        raw_output=$(mktemp "${TMPDIR:-/tmp}/disk-usage-find.XXXXXX") || { warn "无法创建临时文件"; continue; }
+        scan_tmp=$(mktemp "${TMPDIR:-/tmp}/disk-usage-find.XXXXXX") || { warn "无法创建临时文件"; continue; }
         scan_status=0
         if find "$target" -prune -printf '' >/dev/null 2>&1; then
-            "${find_prefix[@]}" "$target" "${find_device[@]}" -type f -size +100M -printf '%s\t%p\n' > "$raw_output" 2>/dev/null \
+            "${find_prefix[@]}" "$target" ${find_device[@]+"${find_device[@]}"} -type f -size +100M -printf '%s\t%p\n' > "$scan_tmp" 2>/dev/null \
                 || scan_status=$?
-            output=$(sort -nr "$raw_output" \
+            output=$(sort -nr "$scan_tmp" \
                 | head -n "$TOP_N" \
                 | awk '{size=$1; $1=""; sub(/^\t? ?/, ""); printf "   🧱 %.2f GB  %s\n", size/1024/1024/1024, $0}' || true)
         else
-            "${find_prefix[@]}" "$target" "${find_device[@]}" -type f -size +100M -exec sh -c '
+            "${find_prefix[@]}" "$target" ${find_device[@]+"${find_device[@]}"} -type f -size +100M -exec sh -c '
                 for file do
                     size=$(wc -c < "$file" 2>/dev/null) || continue
                     printf "%s\t%s\n" "$size" "$file"
                 done
-            ' sh {} + > "$raw_output" 2>/dev/null || scan_status=$?
-            output=$(sort -nr "$raw_output" \
+            ' sh {} + > "$scan_tmp" 2>/dev/null || scan_status=$?
+            output=$(sort -nr "$scan_tmp" \
                 | head -n "$TOP_N" \
                 | awk '{size=$1; $1=""; sub(/^\t? ?/, ""); printf "   🧱 %.2f GB  %s\n", size/1024/1024/1024, $0}' || true)
         fi
-        rm -f -- "$raw_output"
+        rm -f -- "$scan_tmp"
+        scan_tmp=''
 
         if [[ -n "$output" ]]; then
             printf '%s\n' "$output"

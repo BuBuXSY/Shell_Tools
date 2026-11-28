@@ -18,7 +18,7 @@ if [[ -r "$SCRIPT_DIR/lib/shell_tools_ui.sh" ]]; then
     source "$SCRIPT_DIR/lib/shell_tools_ui.sh"
     st_ui_init
 else
-    ST_UI_CYAN=''; ST_UI_BOLD=''; ST_UI_RESET=''; ST_UI_RED=''; ST_UI_GREEN=''
+    ST_UI_CYAN=''; ST_UI_BOLD=''; ST_UI_RESET=''; ST_UI_RED=''; ST_UI_GREEN=''; ST_UI_YELLOW=''
 fi
 
 SCRIPTS=(
@@ -81,42 +81,61 @@ list_scripts() {
 }
 
 dashboard() {
-    local load mem disk kernel score=100
-    load=$(awk '{print $1}' /proc/loadavg 2>/dev/null || echo '?')
-    mem=$(awk '/MemAvailable/{printf "%d", $2/1024; exit}' /proc/meminfo 2>/dev/null || echo '?')
-    disk=$(df -P / 2>/dev/null | awk 'NR==2{print $5; exit}' || echo '?')
-    kernel=$(uname -r 2>/dev/null || echo '?')
-    [[ "$disk" =~ ^([89][0-9]|100)%$ ]] && score=$((score-25))
-    printf '\n%s╔══════════════════════════════════════════════════════╗%s\n' "$ST_UI_CYAN$ST_UI_BOLD" "$ST_UI_RESET"
-    printf '%s║ 🚀  Shell_Tools 超级运维控制台                    ║%s\n' "$ST_UI_CYAN$ST_UI_BOLD" "$ST_UI_RESET"
-    printf '%s╠══════════════════════════════════════════════════════╣%s\n' "$ST_UI_CYAN" "$ST_UI_RESET"
-    printf '║ 🧠 负载 %-8s 💾 可用内存 %-8s 💽 根盘 %-8s ║\n' "$load" "${mem}MB" "$disk"
-    printf '║ 🐧 内核 %-42s ║\n' "$kernel"
-    printf '║ 💚 健康评分 %-3s/100   🧰 工具模块 %-3s 个          ║\n' "$score" "${#SCRIPTS[@]}"
-    printf '%s╚══════════════════════════════════════════════════════╝%s\n' "$ST_UI_CYAN" "$ST_UI_RESET"
-}
-
-dashboard_json() {
-    local load mem disk kernel score=100 disk_num
-    load=$(awk '{print $1}' /proc/loadavg 2>/dev/null || echo unknown)
-    mem=$(awk '/MemAvailable/{printf "%d", $2/1024; exit}' /proc/meminfo 2>/dev/null || echo 0)
-    disk=$(df -P / 2>/dev/null | awk 'NR==2{print $5; exit}' || echo unknown)
-    kernel=$(uname -r 2>/dev/null || echo unknown)
+    local format=${1:-text} load=null mem=null total='' available='' cpus='' disk kernel score=100 disk_num mem_label display_load
+    local LC_ALL=C
+    export LC_ALL
+    if [[ "$(uname -s)" == Darwin ]]; then
+        load=$(sysctl -n vm.loadavg 2>/dev/null | awk '{gsub(/[{}]/, ""); print $1}' || true)
+        cpus=$(sysctl -n hw.logicalcpu 2>/dev/null || true)
+        total=$(sysctl -n hw.memsize 2>/dev/null | awk '{printf "%.0f", $1 / 1024}' || true)
+        available=$(vm_stat 2>/dev/null | awk '
+            NR == 1 { for (i=1; i<NF; i++) if ($i=="of") page=$(i+1) }
+            /Pages (free|inactive|speculative):/ { pages+=$3 }
+            END { if (page>0) printf "%.0f", pages*page/1024 }
+        ' || true)
+    else
+        load=$(awk 'NR==1 {print $1}' /proc/loadavg 2>/dev/null || true)
+        cpus=$(getconf _NPROCESSORS_ONLN 2>/dev/null || true)
+        read -r total available <<< "$(awk '
+            /MemTotal:/ {total=$2} /MemAvailable:/ {available=$2}
+            END {print total, available}
+        ' /proc/meminfo 2>/dev/null || true)"
+    fi
+    disk=$(df -P / 2>/dev/null | awk 'NR==2 {print $5}' || true)
+    kernel=$(uname -r 2>/dev/null || true)
     disk_num=${disk%%%}
-    [[ "$disk_num" =~ ^[0-9]+$ && "$disk_num" -ge 90 ]] && score=$((score-25))
-    printf '{"health_score":%s,"load":"%s","memory_available_mb":%s,"root_disk":"%s","kernel":"%s","modules":%s}\n' \
-        "$score" "$load" "${mem:-0}" "$disk" "$kernel" "${#SCRIPTS[@]}"
-}
-
-dashboard_markdown() {
-    local load mem disk kernel score=100 disk_num
-    load=$(awk '{print $1}' /proc/loadavg 2>/dev/null || echo unknown)
-    mem=$(awk '/MemAvailable/{printf "%d", $2/1024; exit}' /proc/meminfo 2>/dev/null || echo 0)
-    disk=$(df -P / 2>/dev/null | awk 'NR==2{print $5; exit}' || echo unknown)
-    kernel=$(uname -r 2>/dev/null || echo unknown)
-    disk_num=${disk%%%}
-    [[ "$disk_num" =~ ^[0-9]+$ && "$disk_num" -ge 90 ]] && score=$((score-25))
-    printf '| 指标 | 当前值 |\n| --- | --- |\n| 💚 健康评分 | %s/100 |\n| 🧠 负载 | %s |\n| 💾 可用内存 | %s MB |\n| 💽 根分区 | %s |\n| 🐧 内核 | `%s` |\n| 🧰 工具模块 | %s |\n' "$score" "$load" "$mem" "$disk" "$kernel" "${#SCRIPTS[@]}"
+    [[ "$load" =~ ^(0|[1-9][0-9]*)(\.[0-9]+)?$ ]] || load=null
+    [[ "$disk" =~ ^(0|[1-9][0-9]*)%$ ]] || disk=unknown
+    if [[ "$available" =~ ^[0-9]+$ && "$total" =~ ^[1-9][0-9]*$ ]]; then
+        mem=$((available / 1024))
+    fi
+    if [[ "$load" == null || "$mem" == null || "$disk" == unknown || ! "$cpus" =~ ^[1-9][0-9]*$ ]]; then
+        score=null
+    else
+        if (( disk_num >= 80 )); then score=$((score - 25)); fi
+        if (( available * 10 <= total )); then score=$((score - 25)); fi
+        if awk -v current_load="$load" -v cpus="$cpus" 'BEGIN {exit !(current_load>=cpus)}'; then score=$((score - 25)); fi
+    fi
+    if [[ "$format" == json ]]; then
+        kernel=${kernel//\\/\\\\}
+        kernel=${kernel//\"/\\\"}
+        printf '{"health_score":%s,"load":%s,"memory_available_mb":%s,"root_disk":"%s","kernel":"%s","modules":%s}\n' \
+            "$score" "$load" "$mem" "$disk" "${kernel:-unknown}" "${#SCRIPTS[@]}"
+        return
+    fi
+    display_load=${load/null/未知}
+    mem_label='未知'
+    [[ "$mem" == null ]] || mem_label="$mem MB"
+    if [[ "$score" == null ]]; then score='未知'; else score="$score/100"; fi
+    if [[ "$format" == markdown ]]; then
+        # shellcheck disable=SC2016
+        printf '| 指标 | 当前值 |\n| --- | --- |\n| 健康评分 | %s |\n| 负载 | %s |\n| 可用内存 | %s |\n| 根分区 | %s |\n| 内核 | `%s` |\n| 工具模块 | %s |\n' \
+            "$score" "$display_load" "$mem_label" "$disk" "${kernel:-未知}" "${#SCRIPTS[@]}"
+    else
+        printf '\n%sShell_Tools 超级运维控制台%s\n' "$ST_UI_CYAN$ST_UI_BOLD" "$ST_UI_RESET"
+        printf '负载 %s  可用内存 %s  根分区 %s\n内核 %s\n健康评分 %s  工具模块 %s 个\n' \
+            "$display_load" "$mem_label" "$disk" "${kernel:-未知}" "$score" "${#SCRIPTS[@]}"
+    fi
 }
 
 watch_dashboard() {
@@ -185,11 +204,13 @@ configure_command() {
         platform_check.sh)
             value=$(read_value '格式 (text/json)' text) || return 1
             [[ "$value" == text || "$value" == json ]] || return 2
-            [[ "$value" == json ]] && CMD+=(--json) ;;
+            if [[ "$value" == json ]]; then CMD+=(--json); fi ;;
         cleanup_junk.sh)
             value=$(read_value '保留天数' 7) || return 1
             [[ "$value" =~ ^[0-9]+$ ]] || return 2
-            CMD+=(--plan --days "$value") ;;
+            CMD+=(--days "$value")
+            value=$(read_value '操作 (plan/run)' plan) || return 1
+            case "$value" in plan|run) CMD+=("--$value") ;; *) return 2 ;; esac ;;
         update_Country.sh) ;;
         update_frp.sh)
             value=$(read_value '操作 (install/update/uninstall)' update) || return 1
@@ -205,8 +226,15 @@ configure_command() {
         remote_inspection.sh)
             value=$(read_value '目标（user@host，逗号分隔）' '') || return 1
             [[ -n "$value" ]] || return 2
-            CMD+=(--host "$value" --plan) ;;
+            CMD+=(--host "$value")
+            value=$(read_value '操作 (plan/run)' plan) || return 1
+            case "$value" in plan) CMD+=(--plan) ;; run) ;; *) return 2 ;; esac ;;
     esac
+    return 0
+}
+
+script_shell() {
+    case "${1##*/}" in update_frp.sh) printf 'sh\n' ;; *) printf 'bash\n' ;; esac
 }
 
 run_selected() {
@@ -216,7 +244,7 @@ run_selected() {
     read -r -p '选择: ' mode || return 0
     case "$mode" in
         0) return 0 ;;
-        3) "$SCRIPT_DIR/${SCRIPTS[$i]}" --help; return 0 ;;
+        3) "$(script_shell "${SCRIPTS[$i]}")" "$SCRIPT_DIR/${SCRIPTS[$i]}" --help || true; return 0 ;;
         1) CMD=("$SCRIPT_DIR/${SCRIPTS[$i]}"); ENV_ARGS=() ;;
         2) if ! configure_command "${SCRIPTS[$i]}"; then printf '参数无效或已取消\n' >&2; return 0; fi ;;
         *) printf '无效选项\n' >&2; return 0 ;;
@@ -224,29 +252,22 @@ run_selected() {
     # Reports with optional webhooks always open in local preview mode.
     if [[ "$mode" == 1 ]]; then
         case "${SCRIPTS[$i]}" in
+            cleanup_junk.sh|system_self_heal.sh) CMD+=(--plan) ;;
+            remote_inspection.sh) CMD+=(--plan) ;;
             search_ip.sh) CMD+=(--no-push) ;;
             server_status_report.sh) CMD+=(--dry-run) ;;
         esac
     fi
+    if [[ ! -x "${CMD[0]}" ]]; then CMD=("$(script_shell "${CMD[0]}")" "${CMD[@]}"); fi
     printf '命令: '
-    printf '%q ' env "${ENV_ARGS[@]}" "${CMD[@]}"
+    printf '%q ' env ${ENV_ARGS[@]+"${ENV_ARGS[@]}"} "${CMD[@]}"
     printf '\n'
     if [[ "${RISKS[$i]}" == change ]]; then
         read -r -p '此操作会修改系统或文件，确认运行？[y/N] ' answer || return 0
         [[ "$answer" == y || "$answer" == Y ]] || return 0
     fi
     status=0
-    if [[ "${SCRIPTS[$i]}" == shell_tools_lint.sh ]] && declare -F st_ui_spinner >/dev/null; then
-        local capture_file spinner_pid
-        capture_file=$(mktemp "${TMPDIR:-/tmp}/shell-tools-menu.XXXXXX") || return 1
-        env "${ENV_ARGS[@]}" "${CMD[@]}" > "$capture_file" 2>&1 &
-        spinner_pid=$!
-        st_ui_spinner "$spinner_pid" '正在检查仓库' || status=$?
-        sed -n '1,$p' "$capture_file"
-        rm -f -- "$capture_file"
-    else
-        env "${ENV_ARGS[@]}" "${CMD[@]}" || status=$?
-    fi
+    env ${ENV_ARGS[@]+"${ENV_ARGS[@]}"} "${CMD[@]}" || status=$?
     printf '\n退出状态: %s\n' "$status"
     read -r -p '按 Enter 返回工具台...' answer || true
 }
@@ -282,8 +303,8 @@ interactive_menu() {
             n|N) filter=network; continue ;;
             i|I) filter=inspect; continue ;;
         esac
-        if [[ "$input" =~ ^[0-9]+$ ]] && (( input >= 1 && input <= count )); then
-            run_selected "${visible[input-1]}"
+        if [[ "$input" =~ ^[0-9]+$ ]] && [[ ${#input} -le 2 ]] && (( 10#$input >= 1 && 10#$input <= count )); then
+            run_selected "${visible[10#$input-1]}"
         else
             printf '无效选项\n' >&2
         fi
@@ -292,6 +313,13 @@ interactive_menu() {
 
 main() {
     local index dashboard_format=text
+    local script_count=${#SCRIPTS[@]} registry_count
+    for registry_count in "${#CATEGORIES[@]}" "${#RISKS[@]}" "${#LABELS[@]}"; do
+        if (( script_count != registry_count )); then
+            printf '工具登记表长度不一致\n' >&2
+            return 1
+        fi
+    done
     case "${1:-}" in
         '') interactive_menu ;;
         -h|--help) [[ $# -eq 1 ]] || return 2; usage ;;
@@ -304,7 +332,7 @@ main() {
             elif [[ -n "${2:-}" ]]; then
                 usage >&2; return 2
             fi
-            if [[ "$dashboard_format" == json ]]; then dashboard_json; elif [[ "$dashboard_format" == markdown ]]; then dashboard_markdown; else dashboard; fi
+            dashboard "$dashboard_format"
             ;;
         --watch)
             [[ $# -le 2 ]] || { usage >&2; return 2; }
@@ -315,9 +343,11 @@ main() {
             index=$(find_script "$2") || { printf '未知脚本: %s\n' "$2" >&2; return 2; }
             shift 2
             [[ "${1:-}" != -- ]] || shift
-            exec "$SCRIPT_DIR/${SCRIPTS[$index]}" "$@" ;;
+            local script="$SCRIPT_DIR/${SCRIPTS[$index]}"
+            if [[ -x "$script" ]]; then exec "$script" "$@"; fi
+            exec "$(script_shell "$script")" "$script" "$@" ;;
         *) usage >&2; return 2 ;;
     esac
 }
 
-main "$@"
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then main "$@"; fi

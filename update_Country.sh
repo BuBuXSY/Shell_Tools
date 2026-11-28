@@ -233,7 +233,7 @@ echo -e "${YELLOW}⬇️  正在请求最新数据库...${RESET}"
 if ! http_code=$(curl -fsSL --retry 3 --retry-delay 2 \
     --connect-timeout 8 --max-time 60 \
     -D "$header_file" -o "$tmp_path" -w '%{http_code}' \
-    "${header_args[@]}" "$db_url"); then
+    ${header_args[@]+"${header_args[@]}"} "$db_url"); then
     echo -e "${RED}❌ 数据库下载失败，请检查网络。${RESET}"
     send_wechat_message "【🌏 GeoIP 数据库更新通知】\n❌ 数据库下载失败。\n📅 时间：$(date '+%F %T')"
     exit 1

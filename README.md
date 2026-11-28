@@ -121,7 +121,7 @@ chmod +x ./*.sh
 | --- | --- | --- |
 | 🐧 Linux | `/proc`、systemd/发行版包管理器、Nginx/FRP 服务路径 | 内核调优和系统写入仍需 root |
 | 🍎 macOS | BSD `date`、`df`、`find`、`sysctl/vm_stat`、Homebrew 检测 | Linux 专属 systemd/内核/Nginx 部署脚本会先拒绝并给替代建议 |
-| 📡 OpenWrt | BusyBox ash、opkg、procd、FRP 原生服务路径 | Linux systemd、apt 和固定 `/etc` 目录脚本不会强行执行 |
+| 📡 OpenWrt | BusyBox ash、opkg、procd、FRP 原生服务路径 | 运行工具台前先安装 Bash（例如 `opkg install bash`） |
 
 ### 🎛️ 预览与交互
 
@@ -154,6 +154,8 @@ chmod +x ./*.sh
 ./ssl_cert_monitor.sh --interactive
 ./system_health_snapshot.sh --interactive
 ```
+
+仪表盘三种格式使用同一评分。根分区使用率达到 80%、可用内存低于或等于 10%、一分钟负载达到在线逻辑 CPU 数，每项扣 25 分。指标缺失时评分显示未知，JSON 中为 `null`。JSON 的 `load` 和 `memory_available_mb` 为数值或 `null`。
 
 ### 系统变更类
 

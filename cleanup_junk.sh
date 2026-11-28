@@ -122,7 +122,7 @@ candidate_find() {
     local path=$1
     local -a find_prefix=(find) find_device=(-xdev)
     if [[ "$(uname -s)" == Darwin ]]; then find_prefix=(find -x); find_device=(); fi
-    "${find_prefix[@]}" "$path" "${find_device[@]}" -type f ! -type l -mtime "+$KEEP_DAYS" -size "+${SIZE_BYTES}c" \
+    "${find_prefix[@]}" "$path" ${find_device[@]+"${find_device[@]}"} -type f ! -type l -mtime "+$KEEP_DAYS" -size "+${SIZE_BYTES}c" \
         \( -name '*.tmp' -o -name '*.temp' -o -name '*.cache' -o -name '*.bak' -o -name '*.old' \
         -o -name '*.log.*' -o -name 'core.*' \) -print0 2>/dev/null || true
 }
@@ -135,7 +135,7 @@ collect_candidates() {
         while IFS= read -r -d '' file; do
             [[ -n "$file" ]] || continue
             duplicate=0
-            for existing in "${CANDIDATES[@]}"; do [[ "$existing" != "$file" ]] || { duplicate=1; break; }; done
+            for existing in ${CANDIDATES[@]+"${CANDIDATES[@]}"}; do [[ "$existing" != "$file" ]] || { duplicate=1; break; }; done
             ((duplicate == 0)) || continue
             ((PLAN_COUNT < MAX_FILES)) || continue
             size=$(wc -c < "$file" 2>/dev/null || printf 0)
@@ -172,7 +172,7 @@ show_plan() {
     printf '模式: %s | 保留: %s 天 | 最小文件: %s | 上限: %s 文件 / %s | 预计: %s 个 / %s\n' \
         "$MODE" "$KEEP_DAYS" "$MAX_SIZE" "$MAX_FILES" "$MAX_TOTAL" "$PLAN_COUNT" "$(human_bytes "$PLAN_BYTES")"
     printf '目录: %s\n' "${SCAN_PATHS[*]}"
-    for file in "${CANDIDATES[@]}"; do printf '  🗑️  %s\n' "$file"; done
+    for file in ${CANDIDATES[@]+"${CANDIDATES[@]}"}; do printf '  🗑️  %s\n' "$file"; done
     ((PLAN_COUNT > 0)) || st_info '没有符合条件的候选文件。'
 }
 
@@ -200,7 +200,7 @@ remove_cron() {
 
 run_cleanup() {
     local file removed=0 failed=0
-    for file in "${CANDIDATES[@]}"; do
+    for file in ${CANDIDATES[@]+"${CANDIDATES[@]}"}; do
         [[ -f "$file" && ! -L "$file" ]] || { failed=$((failed + 1)); continue; }
         if rm -f -- "$file"; then removed=$((removed + 1)); else failed=$((failed + 1)); fi
     done
