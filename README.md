@@ -181,6 +181,8 @@ sudo ./system_config_backup.sh
 
 Nginx 源码编译默认在 `/var/tmp` 创建私有临时目录；若该位置空间不足，会尝试 `/tmp`。所选文件系统需至少有 2GB 可用空间。可用 `sudo NGINX_BUILD_ROOT=/data ./Auto_Upgrade_Nginx.sh --channel stable` 指定其他已有目录；编译结束后脚本会清理临时目录。
 
+首次安装时，如果系统还没有 `/etc/nginx/nginx.conf`，脚本会部署默认 HTTP 站点，使用 `/usr/share/nginx/html` 作为站点根目录，并加载 `conf.d/*.conf` 和 `sites-enabled/*`。配置默认隐藏版本号并开启常见文本类型的 gzip 压缩。已有的 `nginx.conf` 会保留。需要配置域名、HTTPS 或反向代理时，可参考下方的 Nginx 模板。
+
 ### 只读巡检类
 
 ```bash

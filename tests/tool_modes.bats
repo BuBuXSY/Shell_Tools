@@ -191,6 +191,28 @@ nginx_test_locales() {
     done
 }
 
+@test "Nginx installs its default config only when no config existed before installation" {
+    run bash -c '
+        source "$1"
+        BUILD_DIR="$2"
+        printf "upstream default\n" > "$BUILD_DIR/nginx.conf"
+        install() {
+            if [[ "${*: -1}" == /etc/nginx/nginx.conf ]]; then
+                cp -- "${*: -2:1}" "$BUILD_DIR/nginx.conf"
+            fi
+        }
+        validate_default_site_permissions() { :; }
+        create_nginx_config || exit
+        grep -Fq "include /etc/nginx/sites-enabled/*;" "$BUILD_DIR/nginx.conf" || exit
+        grep -Eq "server_tokens +off;" "$BUILD_DIR/nginx.conf" || exit
+        printf "existing site\n" > "$BUILD_DIR/nginx.conf"
+        NGINX_CONF_WAS_PRESENT=1
+        create_nginx_config || exit
+        grep -Fxq "existing site" "$BUILD_DIR/nginx.conf"
+    ' bash "$REPO_ROOT/Auto_Upgrade_Nginx.sh" "$BATS_TEST_TMPDIR"
+    [ "$status" -eq 0 ]
+}
+
 @test "DNS plan validates configuration without creating files" {
     config="$BATS_TEST_TMPDIR/missing.conf"
     run env DNS_MONITOR_CONFIG="$config" DNS_MONITOR_CREATE_CONFIG=true "$REPO_ROOT/collect_repeat_dns.sh" --plan

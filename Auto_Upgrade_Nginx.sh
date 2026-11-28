@@ -1042,7 +1042,8 @@ rollback_installation() {
 # 📝 创建默认 nginx.conf（仅首次安装时）
 # =========================
 create_nginx_config() {
-    if [[ -f /etc/nginx/nginx.conf ]]; then
+    # make install 已为首次安装生成上游配置，按安装前的备份状态判断。
+    if [[ "$NGINX_CONF_WAS_PRESENT" -eq 1 ]]; then
         print_msg INFO "nginx.conf 已存在，跳过创建（保留现有配置）"
         return 0
     fi
@@ -1072,10 +1073,16 @@ http {
     tcp_nodelay         on;
     keepalive_timeout   65;
     types_hash_max_size 4096;
+    server_tokens       off;
+
+    gzip on;
+    gzip_vary on;
+    gzip_types text/plain text/css application/json application/javascript application/xml;
 
     include /etc/nginx/mime.types;
     default_type application/octet-stream;
     include /etc/nginx/conf.d/*.conf;
+    include /etc/nginx/sites-enabled/*;
 
     server {
         listen 80 default_server;
@@ -1085,8 +1092,6 @@ http {
         include /etc/nginx/default.d/*.conf;
 
         location / { index index.html index.htm; }
-        error_page 500 502 503 504 /50x.html;
-        location = /50x.html { root /usr/share/nginx/html; }
     }
 }
 EOF
