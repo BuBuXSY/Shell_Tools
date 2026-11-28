@@ -11,6 +11,8 @@
 # ====================================================
 
 set -euo pipefail
+
+SIZE_SUFFIX_RE='^([0-9]+)(KB|MB|GB|TB|K|M|G|T)?$'
 umask 077
 
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
@@ -75,7 +77,7 @@ die() { st_error "$1"; return 2; }
 parse_size() {
     local input number unit multiplier=1
     input=$(printf '%s' "$1" | tr '[:lower:]' '[:upper:]')
-    [[ "$input" =~ ^([0-9]+)(KB|MB|GB|TB|K|M|G|T)?$ ]] || return 1
+    [[ "$input" =~ $SIZE_SUFFIX_RE ]] || return 1
     number=${BASH_REMATCH[1]}; unit=${BASH_REMATCH[2]:-B}
     case "$unit" in
         K|KB) multiplier=1024 ;; M|MB) multiplier=$((1024 * 1024)) ;;

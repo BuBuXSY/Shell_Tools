@@ -29,6 +29,8 @@
 # ====================================================
 
 set -euo pipefail
+
+WEBHOOK_SUCCESS_RE='"errcode"[[:space:]]*:[[:space:]]*0([,}])'
 umask 077
 
 # Optional, embedded color initialization: this script remains standalone.
@@ -331,7 +333,7 @@ $clean_content"
     if ! response=$(curl --fail-with-body --silent --show-error --proto '=https' --proto-redir '=https' --connect-timeout 5 --max-time 15 -X POST \
         -H 'Content-Type: application/json' --data-binary "$json" -- "$WEBHOOK_URL"); then
         warn "📣 企业微信推送失败，分析结果已在本地输出"
-    elif [[ "$response" =~ \"errcode\"[[:space:]]*:[[:space:]]*0([,}]) ]]; then
+    elif [[ "$response" =~ $WEBHOOK_SUCCESS_RE ]]; then
         ok "📣 企业微信推送成功"
     else
         warn "📣 企业微信接口返回异常：${response:0:200}"

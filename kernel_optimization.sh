@@ -42,6 +42,16 @@
 
 set -uo pipefail
 
+SCENE_NAME_RE='^(vps|vps_low|bypass|router|sbc|baremetal)$'
+EMBEDDED_MODEL_RE='[Rr]aspberry|[Oo]range[Pi]|[Rr]ock|[Rr]outer|[Rr]2[Ss]|[Jj]etson'
+ARM_ARCH_RE='^(arm|aarch64|arm64)'
+CLOUD_NAME_RE='^(AWS|GCP|Azure|Virtualized)$'
+ROUTER_SCENE_RE='^(router|bypass)$'
+LOW_MEMORY_SCENE_RE='^(vps_low|sbc)$'
+VPS_LOW_SCENE_RE='^(vps_low)$'
+VIRTUAL_DISK_RE='^(loop|ram|dm-|md)'
+SMALL_DEVICE_SCENE_RE='^(router|bypass|sbc)$'
+
 if (( BASH_VERSINFO[0] < 4 )); then
     case "${1:-}" in
         --help|-h)
@@ -50,7 +60,7 @@ if (( BASH_VERSINFO[0] < 4 )); then
             exit 0
             ;;
         --scene)
-            [[ "${2:-}" =~ ^(vps|vps_low|bypass|router|sbc|baremetal)$ ]] || { echo "❌ 无效场景: ${2:-}" >&2; exit 2; }
+            [[ "${2:-}" =~ $SCENE_NAME_RE ]] || { echo "❌ 无效场景: ${2:-}" >&2; exit 2; }
             ;;
         --plan)
             printf '内核优化预览\nLinux 内核写入操作需要 bash 4.0+；macOS/OpenWrt 请使用平台原生网络配置。\n'
@@ -393,14 +403,14 @@ detect_scene_recommendation() {
     mem_mb=$((TOTAL_MEM_KB / 1024))
     forwarding="$(sysctl -n net.ipv4.ip_forward 2>/dev/null || echo 0)"
 
-    if [[ "$model" =~ [Rr]aspberry|[Oo]range[Pi]|[Rr]ock|[Rr]outer|[Rr]2[Ss]|[Jj]etson ]] ||
-       [[ "$ARCH" =~ ^(arm|aarch64|arm64) ]] && [[ "$mem_mb" -le 4096 ]]; then
+    if [[ "$model" =~ $EMBEDDED_MODEL_RE ]] ||
+       [[ "$ARCH" =~ $ARM_ARCH_RE ]] && [[ "$mem_mb" -le 4096 ]]; then
         DETECTED_SCENE="sbc"
         DETECTION_REASON="检测到 ARM/SBC 硬件标识（${model:-"架构 $ARCH"}），建议采用闪存保护和保守参数"
     elif [[ "$forwarding" == "1" ]] && [[ -e /proc/sys/net/netfilter/nf_conntrack_max ]]; then
         DETECTED_SCENE="router"
         DETECTION_REASON="检测到 IPv4 转发已开启且存在 conntrack，建议按主路由/NAT 场景优化"
-    elif [[ "$CLOUD" =~ ^(AWS|GCP|Azure|Virtualized)$ || -n "$virt" ]]; then
+    elif [[ "$CLOUD" =~ $CLOUD_NAME_RE || -n "$virt" ]]; then
         if [[ "$mem_mb" -le 1024 ]]; then
             DETECTED_SCENE="vps_low"
             DETECTION_REASON="检测到云/虚拟化环境且内存约 ${mem_mb}MB，建议采用低配 VPS 保守参数"
@@ -496,7 +506,7 @@ confirm_action() {
     echo    "  └──────────────────────────────────────────────"
     echo
     warn "将修改：$SYSCTL_CONF / /etc/security/limits.conf"
-    [[ "$SCENE" =~ ^(router|bypass)$ ]] && warn "将写入：/etc/modules-load.d/netfilter.conf"
+    [[ "$SCENE" =~ $ROUTER_SCENE_RE ]] && warn "将写入：/etc/modules-load.d/netfilter.conf"
     echo
     read -rp "$(echo -e "${YELLOW}❓ 确认继续？[y/N]：${RESET}")" confirm
     [[ "${confirm,,}" == "y" ]] || { log "👋 已取消"; exit 0; }
@@ -629,7 +639,7 @@ optimize_numa() {
 # ⚡ IRQ 亲和性
 # =========================
 optimize_irq() {
-    [[ "$SCENE" =~ ^(vps_low|sbc)$ ]] && return 0
+    [[ "$SCENE" =~ $LOW_MEMORY_SCENE_RE ]] && return 0
     log_step "IRQ 亲和性优化"
     local use_list=0 cpu_mask="" cpu_list="0-$((CPU_CORES - 1))"
     if [[ "$CPU_CORES" -le 32 ]]; then
@@ -748,12 +758,12 @@ cpu_mask_for_count() {
 # 💿 磁盘 IO 调度器
 # =========================
 optimize_disk_io() {
-    [[ "$SCENE" =~ ^(vps_low)$ ]] && return 0
+    [[ "$SCENE" =~ $VPS_LOW_SCENE_RE ]] && return 0
     log_step "磁盘 IO 调度器优化"
     local optimized=0
     for disk in /sys/block/*/; do
         local name; name=$(basename "$disk")
-        [[ "$name" =~ ^(loop|ram|dm-|md) ]] && continue
+        [[ "$name" =~ $VIRTUAL_DISK_RE ]] && continue
         local sched_file="${disk}queue/scheduler"
         [[ -f "$sched_file" ]] || continue
         local current current_scheduler rotational=1
@@ -1043,7 +1053,7 @@ EOF
 # 🔧 服务器场景 sysctl（vps / vps_low / baremetal）
 # =========================
 apply_server_sysctl() {
-    [[ "$SCENE" =~ ^(router|bypass|sbc)$ ]] && return 0
+    [[ "$SCENE" =~ $SMALL_DEVICE_SCENE_RE ]] && return 0
     log_step "服务器 sysctl（场景: ${SCENE}）"
 
     local rmem_max wmem_max somaxconn netdev_backlog syn_backlog \
@@ -1147,7 +1157,7 @@ EOF
 # ☁  云厂商专项（服务器场景）
 # =========================
 apply_cloud_tuning() {
-    [[ "$SCENE" =~ ^(router|bypass|sbc)$ ]] && return 0
+    [[ "$SCENE" =~ $SMALL_DEVICE_SCENE_RE ]] && return 0
     log_step "云环境专项适配（${CLOUD}）"
     local changed=0
     case "$CLOUD" in
@@ -1342,7 +1352,7 @@ show_summary() {
     printf "${CYAN}╚══════════════════════════════════════════════╝${RESET}\n"
     echo
     warn "⚠️  ulimit 重登录后对新进程完全生效"
-    if [[ "$SCENE" =~ ^(router|bypass)$ ]]; then
+    if [[ "$SCENE" =~ $ROUTER_SCENE_RE ]]; then
         warn "⚠️  conntrack 模块已持久化，重启自动加载"
     fi
     if [[ "$SCENE" == "bypass" ]]; then

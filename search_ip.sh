@@ -30,6 +30,8 @@
 
 set -euo pipefail
 
+LOCATION_REGION_RE='\[([^][]+)\]'
+
 # ===== 🎨 色彩输出 =====
 # Optional embedded UI; the script remains standalone when the shared library is absent.
 COLOR_MODE="${COLOR_MODE:-auto}"
@@ -240,7 +242,7 @@ for ip in ${ip_array[@]+"${ip_array[@]}"}; do
             else
                 location=$(nali "$ip_address" 2>/dev/null || true)
             fi
-            if [[ "$location" =~ \[([^][]+)\] ]]; then
+            if [[ "$location" =~ $LOCATION_REGION_RE ]]; then
                 location="${BASH_REMATCH[1]}"
             fi
         fi

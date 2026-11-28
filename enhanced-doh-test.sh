@@ -30,6 +30,8 @@
 
 set -u -o pipefail
 
+DOMAIN_LABEL_RE='^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?$'
+
 # Optional embedded UI; the script remains standalone when the shared library is absent.
 COLOR_MODE="${COLOR_MODE:-auto}"
 init_colors() {
@@ -139,7 +141,7 @@ valid_domain() {
     [[ -n "$domain" && ${#domain} -le 253 ]] || return 1
     IFS='.' read -r -a labels <<< "$domain"
     for label in "${labels[@]}"; do
-        [[ ${#label} -le 63 && "$label" =~ ^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?$ ]] || return 1
+        [[ ${#label} -le 63 && "$label" =~ $DOMAIN_LABEL_RE ]] || return 1
     done
 }
 

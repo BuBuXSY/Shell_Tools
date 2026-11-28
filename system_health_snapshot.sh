@@ -7,6 +7,8 @@
 # ====================================================
 set -u -o pipefail
 
+LOAD_NUMBER_RE='^[0-9]+([.][0-9]+)?$'
+
 FORMAT=text
 STRICT=false
 LOAD_WARN=${LOAD_WARN:-0}
@@ -67,7 +69,7 @@ while (($#)); do
 done
 case "$FORMAT" in text|json) ;; *) printf '无效输出格式: %s\n' "$FORMAT" >&2; exit 2;; esac
 case "$COLOR_MODE" in auto|always|never) ;; *) printf '无效颜色模式: %s\n' "$COLOR_MODE" >&2; exit 2;; esac
-[[ "$LOAD_WARN" =~ ^[0-9]+([.][0-9]+)?$ ]] || { printf '无效负载阈值\n' >&2; exit 2; }
+[[ "$LOAD_WARN" =~ $LOAD_NUMBER_RE ]] || { printf '无效负载阈值\n' >&2; exit 2; }
 for threshold in "$MEMORY_WARN_PERCENT" "$DISK_WARN_PERCENT" "$INODE_WARN_PERCENT"; do
     [[ "$threshold" =~ ^[0-9]+$ ]] && (( threshold <= 100 )) || { printf '百分比阈值必须为 0-100\n' >&2; exit 2; }
 done

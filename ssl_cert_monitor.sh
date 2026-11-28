@@ -30,6 +30,8 @@
 
 set -euo pipefail
 
+WEBHOOK_SUCCESS_RE='"errcode"[[:space:]]*:[[:space:]]*0[[:space:]]*([,}])'
+
 # Optional embedded UI; the script remains standalone when the shared library is absent.
 COLOR_MODE="${COLOR_MODE:-auto}"
 init_colors() {
@@ -332,7 +334,7 @@ $lines"
     if ! response=$(curl --fail-with-body --silent --show-error --proto '=https' --proto-redir '=https' --connect-timeout 5 --max-time 15 -X POST \
         -H 'Content-Type: application/json' --data-binary "$json" -- "$WEBHOOK_URL"); then
         log_warn "📣 企业微信推送失败，巡检结果已在本地输出"
-    elif [[ "$response" =~ \"errcode\"[[:space:]]*:[[:space:]]*0[[:space:]]*([,}]) ]]; then
+    elif [[ "$response" =~ $WEBHOOK_SUCCESS_RE ]]; then
         log_ok "📣 企业微信推送成功"
     else
         log_warn "📣 企业微信接口返回异常：${response:0:200}"

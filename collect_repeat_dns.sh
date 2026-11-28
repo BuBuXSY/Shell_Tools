@@ -33,6 +33,11 @@
 
 set -euo pipefail  # 严格模式：遇到错误立即退出
 
+CONFIG_ASSIGNMENT_RE='^[[:space:]]*([A-Z_][A-Z0-9_]*)[[:space:]]*=[[:space:]]*(.*)[[:space:]]*$'
+DOUBLE_QUOTED_RE='^"(.*)"$'
+SINGLE_QUOTED_RE='^'\''(.*)'\''$'
+SIZE_SUFFIX_RE='^([0-9]+)([KMGT]?)(I?B)?$'
+
 TEMP_FILES=()
 EXTRACTED_DOMAINS_FILE=""
 EXTRACTED_STATS_FILE=""
@@ -83,9 +88,9 @@ load_config() {
         while IFS= read -r line || [[ -n "$line" ]]; do
             lineno=$((lineno + 1)); line="${line%%#*}"
             [[ -z "${line//[[:space:]]/}" ]] && continue
-            if [[ "$line" =~ ^[[:space:]]*([A-Z_][A-Z0-9_]*)[[:space:]]*=[[:space:]]*(.*)[[:space:]]*$ ]]; then
+            if [[ "$line" =~ $CONFIG_ASSIGNMENT_RE ]]; then
                 key="${BASH_REMATCH[1]}"; value="${BASH_REMATCH[2]}"
-                if [[ "$value" =~ ^\"(.*)\"$ || "$value" =~ ^\'(.*)\'$ ]]; then value="${BASH_REMATCH[1]}"; fi
+                if [[ "$value" =~ $DOUBLE_QUOTED_RE || "$value" =~ $SINGLE_QUOTED_RE ]]; then value="${BASH_REMATCH[1]}"; fi
                 parse_config_value "$key" "$value" || { log_error "配置第 $lineno 行无效或包含不安全内容: $key"; exit 1; }
             else
                 log_error "配置第 $lineno 行语法无效；请使用纯文本 KEY=VALUE 格式"; exit 1
@@ -201,7 +206,7 @@ size_to_bytes() {
     local unit
     local multiplier=1
 
-    if [[ ! "$value" =~ ^([0-9]+)([KMGT]?)(I?B)?$ ]]; then
+    if [[ ! "$value" =~ $SIZE_SUFFIX_RE ]]; then
         return 1
     fi
 

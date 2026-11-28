@@ -30,6 +30,9 @@
 
 set -euo pipefail  # 严格模式
 
+CERT_DOMAIN_RE='^(\*\.)?[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$'
+CERT_DIR_MODE_RE='^(700|750)$'
+
 # 设置颜色和格式
 readonly RED="\e[31m"
 readonly GREEN="\e[32m"
@@ -358,7 +361,7 @@ select_ca() {
 validate_domain() {
     local domain="$1"
     # 改进的域名格式验证
-    if [[ "$domain" =~ ^(\*\.)?[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(\.[a-zA-Z0-9]([a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)*$ ]]; then
+    if [[ "$domain" =~ $CERT_DOMAIN_RE ]]; then
         # 检查域名长度
         if [[ ${#domain} -le 253 ]]; then
             return 0
@@ -1028,7 +1031,7 @@ create_cert_directory() {
         log "SUCCESS" "证书目录创建成功: $CERT_DIR"
     fi
     chmod 0750 -- "$CERT_DIR" || error_exit "无法收紧证书目录权限: $CERT_DIR"
-    [[ "$(stat -c '%a' -- "$CERT_DIR" 2>/dev/null || stat -f '%Lp' -- "$CERT_DIR")" =~ ^(700|750)$ ]] \
+    [[ "$(stat -c '%a' -- "$CERT_DIR" 2>/dev/null || stat -f '%Lp' -- "$CERT_DIR")" =~ $CERT_DIR_MODE_RE ]] \
         || error_exit "证书目录权限不安全: $CERT_DIR"
 }
 

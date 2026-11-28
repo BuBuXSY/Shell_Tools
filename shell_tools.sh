@@ -82,6 +82,7 @@ list_scripts() {
 
 dashboard() {
     local format=${1:-text} load=null mem=null total='' available='' cpus='' disk kernel score=100 disk_num mem_label display_load
+    local load_pattern='^(0|[1-9][0-9]*)([.][0-9]+)?$' disk_pattern='^(0|[1-9][0-9]*)%$'
     local LC_ALL=C
     export LC_ALL
     if [[ "$(uname -s)" == Darwin ]]; then
@@ -104,8 +105,8 @@ dashboard() {
     disk=$(df -P / 2>/dev/null | awk 'NR==2 {print $5}' || true)
     kernel=$(uname -r 2>/dev/null || true)
     disk_num=${disk%%%}
-    [[ "$load" =~ ^(0|[1-9][0-9]*)(\.[0-9]+)?$ ]] || load=null
-    [[ "$disk" =~ ^(0|[1-9][0-9]*)%$ ]] || disk=unknown
+    [[ "$load" =~ $load_pattern ]] || load=null
+    [[ "$disk" =~ $disk_pattern ]] || disk=unknown
     if [[ "$available" =~ ^[0-9]+$ && "$total" =~ ^[1-9][0-9]*$ ]]; then
         mem=$((available / 1024))
     fi
