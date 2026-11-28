@@ -62,6 +62,8 @@ NGINX_CONF_WAS_PRESENT=0
 SYSTEMD_UNIT_WAS_PRESENT=0
 NGINX_WAS_ACTIVE=0
 INSTALL_PENDING=0
+SERVICE_RESTART_ATTEMPTED=0
+SYSTEMD_UNIT_WRITE_ATTEMPTED=0
 LOG_READY=0
 RUN_STARTED=0
 NETWORK_PROXY=""
@@ -853,7 +855,6 @@ backup_nginx() {
             exit 1
         fi
     fi
-    INSTALL_PENDING=1
     print_msg SUCCESS "备份完成 💾"
 }
 
@@ -980,6 +981,8 @@ compile_and_install() {
         exit 1
     fi
 
+    backup_nginx
+    INSTALL_PENDING=1
     make install 2>&1 | tee -a "$LOG_FILE" \
         || { print_msg ERROR "make install 失败"; exit 1; }
     print_msg SUCCESS "Nginx $version 安装完成 🎉"
@@ -993,46 +996,37 @@ rollback_installation() {
 
     print_msg WARN "安装未完成，正在恢复升级前状态..."
 
-    if [[ "$BINARY_WAS_PRESENT" -eq 1 && -f "$LAST_BINARY_BACKUP" ]]; then
-        restore_tmp=$(mktemp /usr/sbin/.nginx.restore.XXXXXX) || failed=1
-        if [[ -n "$restore_tmp" ]]; then
+    if [[ "$SERVICE_RESTART_ATTEMPTED" -eq 1 && "$NGINX_WAS_ACTIVE" -eq 0 ]]; then
+        systemctl stop nginx >/dev/null 2>&1 || failed=1
+    fi
+
+    if [[ "$BINARY_WAS_PRESENT" -eq 1 ]]; then
+        if [[ -f "$LAST_BINARY_BACKUP" ]] && restore_tmp=$(mktemp /usr/sbin/.nginx.restore.XXXXXX); then
             cp -p "$LAST_BINARY_BACKUP" "$restore_tmp" \
                 && chmod 0755 "$restore_tmp" \
                 && mv -f "$restore_tmp" /usr/sbin/nginx \
                 || failed=1
             rm -f "$restore_tmp"
+        else
+            failed=1
         fi
     else
         rm -f /usr/sbin/nginx || failed=1
     fi
 
-    if [[ "$NGINX_CONF_WAS_PRESENT" -eq 1 && -f "$LAST_NGINX_CONF_BACKUP" ]]; then
-        install -m 0644 "$LAST_NGINX_CONF_BACKUP" /etc/nginx/nginx.conf || failed=1
-    else
+    # make install 和 create_nginx_config 都保留已有 nginx.conf。
+    if [[ "$NGINX_CONF_WAS_PRESENT" -eq 0 ]]; then
         rm -f /etc/nginx/nginx.conf || failed=1
     fi
 
-    if [[ "$SYSTEMD_UNIT_WAS_PRESENT" -eq 0 ]]; then
+    if [[ "$SYSTEMD_UNIT_WRITE_ATTEMPTED" -eq 1 ]]; then
         systemctl disable nginx.service >/dev/null 2>&1 || true
         rm -f /etc/systemd/system/nginx.service || failed=1
+        systemctl daemon-reload >/dev/null 2>&1 || failed=1
     fi
 
-    systemctl daemon-reload >/dev/null 2>&1 || failed=1
-    case "$NGINX_ENABLE_STATE" in
-        enabled|enabled-runtime)
-            systemctl enable nginx.service >/dev/null 2>&1 || failed=1
-            ;;
-        disabled)
-            systemctl disable nginx.service >/dev/null 2>&1 || failed=1
-            ;;
-        masked|masked-runtime)
-            systemctl mask nginx.service >/dev/null 2>&1 || failed=1
-            ;;
-    esac
-    if [[ "$NGINX_WAS_ACTIVE" -eq 1 ]]; then
+    if [[ "$SERVICE_RESTART_ATTEMPTED" -eq 1 && "$NGINX_WAS_ACTIVE" -eq 1 ]]; then
         systemctl restart nginx >/dev/null 2>&1 || failed=1
-    else
-        systemctl stop nginx >/dev/null 2>&1 || true
     fi
 
     if [[ "$failed" -eq 0 ]]; then
@@ -1042,21 +1036,6 @@ rollback_installation() {
 
     print_msg ERROR "自动回滚不完整，请使用 $BACKUP_DIR 中的备份手动恢复"
     return 1
-}
-
-# =========================
-# 🔧 修复旧路径（/var/run → /run）
-# =========================
-fix_existing_paths() {
-    if [[ -f /etc/nginx/nginx.conf ]] && grep -q "/var/run/nginx.pid" /etc/nginx/nginx.conf; then
-        local bak
-        bak="/etc/nginx/nginx.conf.bak.$(date +%Y%m%d_%H%M%S)"
-        cp -p /etc/nginx/nginx.conf "$bak" \
-            || { print_msg ERROR "nginx.conf PID 路径修复前备份失败"; exit 1; }
-        sed -i 's|/var/run/nginx.pid|/run/nginx.pid|g' /etc/nginx/nginx.conf \
-            || { cp -p "$bak" /etc/nginx/nginx.conf; print_msg ERROR "nginx.conf PID 路径修复失败"; exit 1; }
-        print_msg SUCCESS "🔧 nginx.conf PID 路径已更新（备份: ${bak}）"
-    fi
 }
 
 # =========================
@@ -1159,6 +1138,7 @@ RestartSec=5s
 [Install]
 WantedBy=multi-user.target
 EOF
+    SYSTEMD_UNIT_WRITE_ATTEMPTED=1
     install -m 0644 "$unit_tmp" /etc/systemd/system/nginx.service \
         || { print_msg ERROR "systemd 服务文件写入失败"; exit 1; }
     systemctl daemon-reload \
@@ -1180,10 +1160,7 @@ verify_installation() {
         exit 1
     fi
 
-    if [[ "$BINARY_WAS_PRESENT" -eq 0 || "$NGINX_ENABLE_STATE" == "enabled" || "$NGINX_ENABLE_STATE" == "enabled-runtime" ]]; then
-        systemctl enable nginx 2>&1 | tee -a "$LOG_FILE" \
-            || print_msg WARN "无法设置 Nginx 开机启动，请稍后手动检查"
-    else
+    if [[ "$SYSTEMD_UNIT_WAS_PRESENT" -eq 1 ]]; then
         print_msg INFO "保留升级前的开机启动状态: ${NGINX_ENABLE_STATE:-unknown}"
     fi
 
@@ -1192,6 +1169,7 @@ verify_installation() {
         return 0
     fi
 
+    SERVICE_RESTART_ATTEMPTED=1
     if ! systemctl restart nginx 2>&1 | tee -a "$LOG_FILE"; then
         print_msg ERROR "Nginx 重启失败"
         exit 1
@@ -1210,6 +1188,11 @@ verify_installation() {
         print_msg ERROR "Nginx 服务启动失败，最近 30 条日志如下："
         journalctl -u nginx -n 30 --no-pager | tee -a "$LOG_FILE"
         exit 1
+    fi
+
+    if [[ "$SYSTEMD_UNIT_WAS_PRESENT" -eq 0 ]]; then
+        systemctl enable nginx 2>&1 | tee -a "$LOG_FILE" \
+            || print_msg WARN "无法设置 Nginx 开机启动，请稍后手动检查"
     fi
 }
 
@@ -1295,6 +1278,8 @@ main() {
     echo -e "${C_CYAN}╚══════════════════════════════════════════════╝${C_RESET}\n"
 
     preflight
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
     check_network
     detect_os
     detect_nginx_identity
@@ -1353,8 +1338,6 @@ main() {
     install_dependencies
     create_nginx_user
     create_directories
-    backup_nginx
-    fix_existing_paths
     download_dependencies
 
     # 下载 Nginx 源码

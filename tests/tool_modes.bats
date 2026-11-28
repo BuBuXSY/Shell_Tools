@@ -139,6 +139,58 @@ nginx_test_locales() {
     [[ "$output" == *"https://nginx.org/download/"* ]]
 }
 
+@test "Nginx build and precheck failures leave rollback unarmed" {
+    for failure in build precheck; do
+        run bash -c '
+            source "$1"
+            BUILD_DIR="$2/build-$3"
+            LOG_FILE="$2/nginx.log"
+            mkdir -p "$BUILD_DIR/nginx-test/objs"
+            printf "#!/bin/bash\nexit 0\n" > "$BUILD_DIR/nginx-test/configure"
+            printf "#!/bin/bash\nexit 1\n" > "$BUILD_DIR/nginx-test/objs/nginx"
+            chmod +x "$BUILD_DIR/nginx-test/configure" "$BUILD_DIR/nginx-test/objs/nginx"
+            get_cpu_flags() { :; }
+            failure="$3"
+            make() { [[ "$failure" == precheck && "$1" == -j* ]]; }
+            backup_nginx() { echo "unexpected backup"; }
+            rollback_installation() { echo "unexpected rollback"; }
+            compile_and_install nginx-test
+        ' bash "$REPO_ROOT/Auto_Upgrade_Nginx.sh" "$BATS_TEST_TMPDIR" "$failure"
+        [ "$status" -eq 1 ]
+        [[ "$output" != *"unexpected backup"* && "$output" != *"unexpected rollback"* ]]
+        if [[ "$failure" == build ]]; then
+            [[ "$output" == *"编译失败"* ]]
+        else
+            [[ "$output" == *"已取消安装"* || "$output" == *"二进制自检失败"* ]]
+        fi
+    done
+}
+
+@test "Nginx rollback restarts the old service only after a restart attempt" {
+    for attempted in 0 1; do
+        run bash -c '
+            source "$1"
+            INSTALL_PENDING=1
+            NGINX_WAS_ACTIVE=1
+            NGINX_CONF_WAS_PRESENT=1
+            SYSTEMD_UNIT_WAS_PRESENT=1
+            SERVICE_RESTART_ATTEMPTED="$2"
+            calls="$3/systemctl-$2"
+            : > "$calls"
+            rm() { :; }
+            systemctl() { printf "%s\n" "$*" >> "$calls"; }
+            rollback_installation || exit
+            cat "$calls"
+        ' bash "$REPO_ROOT/Auto_Upgrade_Nginx.sh" "$attempted" "$BATS_TEST_TMPDIR"
+        [ "$status" -eq 0 ]
+        if [[ "$attempted" -eq 1 ]]; then
+            [[ "$output" == *"restart nginx"* ]]
+        else
+            [[ "$output" != *"restart nginx"* && "$output" != *"daemon-reload"* ]]
+        fi
+    done
+}
+
 @test "DNS plan validates configuration without creating files" {
     config="$BATS_TEST_TMPDIR/missing.conf"
     run env DNS_MONITOR_CONFIG="$config" DNS_MONITOR_CREATE_CONFIG=true "$REPO_ROOT/collect_repeat_dns.sh" --plan
