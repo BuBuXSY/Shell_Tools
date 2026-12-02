@@ -116,15 +116,6 @@ PCRE2_SHA256="929f0b20e62879252a15886b06c89f1edef61a363cbd5826fb041080a5e557ae"
 ZLIB_VERSION="1.4"
 ZLIB_SHA256="02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584"
 
-NGX_BROTLI_COMMIT="53e0fb55f250f48fe80c0ddbf6c0f7103cdbaae1"
-NGX_GEOIP2_COMMIT="445df24ef3781e488cee3dfe8a1e111997fc1dfe"
-NGX_NDK_COMMIT="bd44d16302273052d6005d7bdb55f74e23813de3"
-NGX_HEADERS_MORE_COMMIT="e30b10e0bb1cfb042d76ba3a865410ff95d65660"
-NGX_SET_MISC_COMMIT="4a4e2ce09ac8a6505a58ef8a2265ff42a87a0c9d"
-NGX_CACHE_PURGE_COMMIT="ccb36098b0570b7c30d9be2d22c26ee3440ca304" # nginx-modules 4.0.2
-NJS_TAG="1.0.2"
-NJS_COMMIT="72e6a980b9bf2a28ae2d568bbc3b6830a5d7c39e"
-
 # 编译目标指令集：native 最快但不可迁移；要跨机器部署请设 NGINX_MARCH=x86-64-v3
 NGINX_MARCH="${NGINX_MARCH:-auto}"
 
@@ -887,6 +878,33 @@ resolve_tag_commit() {
             END { print (peeled != "" ? peeled : direct) }'
 }
 
+# 有版本标签的模块选最新正式标签；按提交发布的模块跟踪默认分支。
+download_latest_module() {
+    local repo=$1 name=$2 mode=$3 refs tag commit url="https://github.com/$1.git"
+    local -a git_args=()
+    [[ -n "$NETWORK_PROXY" ]] && git_args=(-c "http.proxy=$NETWORK_PROXY")
+    if [[ "$mode" == head ]]; then
+        refs=$(timeout 30 git ${git_args[@]+"${git_args[@]}"} ls-remote --exit-code "$url" HEAD) \
+            || { print_msg ERROR "$name 查询上游默认分支失败"; return 1; }
+        tag=HEAD
+        commit=$(awk '$2 == "HEAD" {print $1}' <<<"$refs")
+    else
+        refs=$(timeout 30 git ${git_args[@]+"${git_args[@]}"} ls-remote --exit-code --tags "$url") \
+            || { print_msg ERROR "$name 查询上游版本标签失败"; return 1; }
+        tag=$(awk '$2 ~ /^refs\/tags\/v?[0-9]+(\.[0-9]+)+$/ {
+            sub(/^refs\/tags\//, "", $2); version=$2; sub(/^v/, "", version); print version, $2
+        }' <<<"$refs" | LC_ALL=C sort -k1,1V | awk 'END {print $2}')
+        [[ -n "$tag" ]] || { print_msg ERROR "$name 没有可识别的正式版本标签"; return 1; }
+        commit=$(awk -v tag="refs/tags/$tag" '
+            $2 == tag {direct=$1}
+            $2 == tag "^{}" {peeled=$1}
+            END {print (peeled != "" ? peeled : direct)}
+        ' <<<"$refs")
+    fi
+    print_msg INFO "📥 $name 上游 $tag（${commit:0:12}）"
+    clone_pinned_repo "$url" "$BUILD_DIR/$name" "$commit" "$name"
+}
+
 # =========================
 # 📦 下载编译依赖模块
 # =========================
@@ -895,84 +913,25 @@ download_dependencies() {
     [[ -n "$BUILD_DIR" && -d "$BUILD_DIR" && ! -L "$BUILD_DIR" ]] \
         || { print_msg ERROR "临时编译目录无效"; exit 1; }
 
-    # --- ngx_brotli（固定提交及其 submodule commit）---
-    if [[ ! -d "$BUILD_DIR/ngx_brotli" ]]; then
-        print_msg INFO "📥 下载固定版本 ngx_brotli..."
-        clone_pinned_repo https://github.com/google/ngx_brotli.git \
-            "$BUILD_DIR/ngx_brotli" "$NGX_BROTLI_COMMIT" "ngx_brotli" \
-            || exit 1
-        git -C "$BUILD_DIR/ngx_brotli" submodule update \
-            --init --recursive --depth=1 \
-            || { print_msg ERROR "ngx_brotli submodule 下载失败"; exit 1; }
-        if git -C "$BUILD_DIR/ngx_brotli" submodule status --recursive \
-            | grep -Eq '^[+-U]'; then
-            print_msg ERROR "ngx_brotli submodule 未处于固定提交"
-            exit 1
-        fi
-        print_msg SUCCESS "ngx_brotli 固定版本准备完成 ✅"
-    else
-        print_msg INFO "ngx_brotli 已存在，跳过克隆"
+    download_latest_module google/ngx_brotli ngx_brotli head || exit 1
+    timeout 180 git -C "$BUILD_DIR/ngx_brotli" submodule update --init --recursive --depth=1 \
+        || { print_msg ERROR "ngx_brotli submodule 下载失败"; exit 1; }
+    local brotli_status
+    brotli_status=$(git -C "$BUILD_DIR/ngx_brotli" submodule status --recursive) \
+        || { print_msg ERROR "无法读取 ngx_brotli submodule 状态"; exit 1; }
+    if grep -Eq '^[+-U]' <<<"$brotli_status"; then
+        print_msg ERROR "ngx_brotli submodule 未处于固定提交"
+        exit 1
     fi
 
-    # --- ngx_http_geoip2_module（固定提交，同时提供 http 与 stream 版）---
-    if [[ ! -d "$BUILD_DIR/ngx_http_geoip2_module" ]]; then
-        print_msg INFO "📥 下载固定版本 ngx_http_geoip2_module..."
-        clone_pinned_repo https://github.com/leev/ngx_http_geoip2_module.git \
-            "$BUILD_DIR/ngx_http_geoip2_module" "$NGX_GEOIP2_COMMIT" \
-            "ngx_http_geoip2_module" || exit 1
-        print_msg SUCCESS "ngx_http_geoip2_module 固定版本准备完成 ✅"
-    else
-        print_msg INFO "ngx_http_geoip2_module 已存在，跳过克隆"
-    fi
-
-    # --- ngx_devel_kit：set-misc 的依赖，必须先于 set-misc 编入 ---
-    if [[ ! -d "$BUILD_DIR/ngx_devel_kit" ]]; then
-        print_msg INFO "📥 下载固定版本 ngx_devel_kit (NDK)..."
-        clone_pinned_repo https://github.com/simpl/ngx_devel_kit.git \
-            "$BUILD_DIR/ngx_devel_kit" "$NGX_NDK_COMMIT" "ngx_devel_kit" || exit 1
-    else
-        print_msg INFO "ngx_devel_kit 已存在，跳过克隆"
-    fi
-
-    # --- headers-more：more_set_headers / more_clear_headers，绕开 add_header 继承陷阱 ---
-    if [[ ! -d "$BUILD_DIR/headers-more-nginx-module" ]]; then
-        print_msg INFO "📥 下载固定版本 headers-more-nginx-module..."
-        clone_pinned_repo https://github.com/openresty/headers-more-nginx-module.git \
-            "$BUILD_DIR/headers-more-nginx-module" "$NGX_HEADERS_MORE_COMMIT" \
-            "headers-more-nginx-module" || exit 1
-    else
-        print_msg INFO "headers-more-nginx-module 已存在，跳过克隆"
-    fi
-
-    # --- set-misc：更灵活的内置变量处理，配合 geoip 写复合 ACL ---
-    if [[ ! -d "$BUILD_DIR/set-misc-nginx-module" ]]; then
-        print_msg INFO "📥 下载固定版本 set-misc-nginx-module..."
-        clone_pinned_repo https://github.com/openresty/set-misc-nginx-module.git \
-            "$BUILD_DIR/set-misc-nginx-module" "$NGX_SET_MISC_COMMIT" \
-            "set-misc-nginx-module" || exit 1
-    else
-        print_msg INFO "set-misc-nginx-module 已存在，跳过克隆"
-    fi
-
-    # --- ngx_cache_purge：使用 nginx-modules 维护分支，按缓存键清理---
-    if [[ ! -d "$BUILD_DIR/ngx_cache_purge" ]]; then
-        print_msg INFO "📥 下载固定版本 ngx_cache_purge..."
-        clone_pinned_repo https://github.com/nginx-modules/ngx_cache_purge.git \
-            "$BUILD_DIR/ngx_cache_purge" "$NGX_CACHE_PURGE_COMMIT" \
-            "ngx_cache_purge" || exit 1
-    else
-        print_msg INFO "ngx_cache_purge 已存在，跳过克隆"
-    fi
-
-    # --- njs（可选）---
+    download_latest_module leev/ngx_http_geoip2_module ngx_http_geoip2_module head || exit 1
+    # NDK 必须先于依赖它的 set-misc 编入。
+    download_latest_module simpl/ngx_devel_kit ngx_devel_kit tag || exit 1
+    download_latest_module openresty/headers-more-nginx-module headers-more-nginx-module tag || exit 1
+    download_latest_module openresty/set-misc-nginx-module set-misc-nginx-module tag || exit 1
+    download_latest_module nginx-modules/ngx_cache_purge ngx_cache_purge tag || exit 1
     if [[ "$WITH_NJS" -eq 1 ]]; then
-        if [[ ! -d "$BUILD_DIR/njs" ]]; then
-            print_msg INFO "📥 下载 njs ${NJS_TAG}..."
-            clone_pinned_repo https://github.com/nginx/njs.git \
-                "$BUILD_DIR/njs" "$NJS_COMMIT" "njs" || exit 1
-        else
-            print_msg INFO "njs 已存在，跳过克隆"
-        fi
+        download_latest_module nginx/njs njs tag || exit 1
     fi
 
     # 默认版和 LTS 使用经过 SHA-256 校验的官方发布包；其他版本下载 tag 对应提交。
@@ -1739,7 +1698,7 @@ main() {
         printf '目标通道: %s\n' "${VERSION_CHANNEL:-"交互选择"}"
         printf '目标 OpenSSL: %s\n' "$OPENSSL_VERSION"
         printf 'PCRE2: %s | zlib: %s | njs: %s\n' "$PCRE2_VERSION" "$ZLIB_VERSION" \
-            "$([[ "$WITH_NJS" -eq 1 ]] && echo "$NJS_TAG" || echo 关闭)"
+            "$([[ "$WITH_NJS" -eq 1 ]] && echo latest || echo 关闭)"
         printf '指令集: %s\n' "$NGINX_MARCH"
         printf '变更范围: Nginx 二进制、配置、systemd 服务；执行前会备份并验证，失败时回滚。\n'
         return 0
