@@ -22,10 +22,37 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 # SOFTWARE.
 # ====================================================
-# 🌉 Nginx 编译安装脚本 v2.1
+# 🌉 Nginx 编译安装脚本 v3.1
 # 支持最新主线版本 / 稳定版本
 # By: BuBuXSY
-# Version: 2026-07-11
+# Version: 2026-12-02 (v3.1)
+#
+# v3.0 变更摘要（相对 v2.1）
+#   1. 依赖版本升级：OpenSSL 3.5.7 -> 4.1.1（可 --openssl lts 回落 3.5.10）、
+#      PCRE2 10.47 -> 10.49、zlib 1.3.1 -> 1.4、ngx_brotli 跟随上游 2026-10。
+#   2. 新增静态模块：ngx_devel_kit、headers-more、set-misc、ngx_cache_purge、
+#      可选 njs（--njs）。中文字面收益见 README 段。
+#   3. 新增 --with-http_degradation_module：可配置 sbrk 阈值，触发后返回 204 或关闭连接（444）。
+#   4. 移除 --with-mail/mail_ssl：本机配置无 mail 段，属于白送的攻击面。
+#   5. OpenSSL 版本可命令行指定（--openssl 4.1.1|3.5.10|...），自选版本的 commit 由 tag 现查，
+#      不再依赖手写死 commit 值。
+#   6. 构建清单落盘（/var/backups/nginx/manifest_*.txt），解决“/var/tmp 被清后
+#      无法重现构建”的问题。
+#   7. 编译后可移植性开关：NGINX_MARCH=native(默认)|x86-64-v2|v3|v4。
+#      默认 native 会把二进制绑死在当前 CPU 型号上，迁移机器会 illegal instruction。
+#   8. 安装后强制断言：实际运行的二进制里的 OpenSSL 版本与模块清单必须与预期一致，
+#      不一致直接判失败（避免“装了个看起来成功但没生效的包”）。
+#
+# v3.1 变更摘要（相对 v3.0）
+#   1. njs 改为默认编入（--no-njs 可关）。
+#   2. 砍掉无用的模块与指令：mail/mail_ssl、http_flv、http_mp4、
+#      http_autoindex、http_userid —— 只减攻击面与体积，不影响现有站点。
+#   3. 指令集改为「按硬件自动选可移植基线」：x86_64 按 CPU 实测能力落到
+#      x86-64-v2/v3/v4，aarch64 用发行版默认基线，不再默认 -march=native。
+#      native 仍可用 NGINX_MARCH=native 显式打开。
+#      这样二进制不会绑死当前 CPU 型号，换同指令集级别的机器仍能跑。
+#   4. 编译目录仍是“编完即清”，另外新增启动时收割历史残留（默认 2 天前的
+#      nginx-build.*），并配套 cron 清理脚本 nginx_build_gc.sh。
 # ====================================================
 
 set -uo pipefail
@@ -52,6 +79,7 @@ KTLS_SUPPORTED=0                       # 默认关闭，preflight 中按内核�
 VERSION_CHANNEL=""
 ASSUME_YES=0
 PLAN_ONLY=0
+WITH_NJS=1
 LAST_BINARY_BACKUP=""
 LAST_NGINX_CONF_BACKUP=""
 LAST_SYSTEMD_UNIT_BACKUP=""
@@ -67,28 +95,65 @@ SYSTEMD_UNIT_WRITE_ATTEMPTED=0
 LOG_READY=0
 RUN_STARTED=0
 NETWORK_PROXY=""
+MANIFEST_FILE=""
 
-# 固定第三方依赖，避免构建时静默跟随上游 HEAD。
-NGX_BROTLI_COMMIT="a71f9312c2deb28875acc7bacfdd5695a111aa53"
+# =========================
+# 🔐 版本与固定提交
+# 发布包固定 SHA-256，Git 源码固定完整 commit。
+# annotated tag 必须使用解引用后的 commit。
+# =========================
+# OpenSSL：默认跟最新 feature 分支；LTS 见 OPENSSL_LTS_*
+OPENSSL_LATEST_VERSION="4.1.1"
+OPENSSL_LATEST_SHA256="cb6a1080edd2f71fd0cf785d57df479fe67998aa166151f407cb50e50db8fc62"
+OPENSSL_VERSION="$OPENSSL_LATEST_VERSION"
+OPENSSL_SHA256="$OPENSSL_LATEST_SHA256"
+OPENSSL_COMMIT=""
+OPENSSL_LTS_VERSION="3.5.10"
+OPENSSL_LTS_SHA256="809c73022dfbda5dc7c6c6908cb838d59cbbace61c02f4e6b5cbf0b3c456ca03"
+
+PCRE2_VERSION="10.49"
+PCRE2_SHA256="929f0b20e62879252a15886b06c89f1edef61a363cbd5826fb041080a5e557ae"
+ZLIB_VERSION="1.4"
+ZLIB_SHA256="02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584"
+
+NGX_BROTLI_COMMIT="53e0fb55f250f48fe80c0ddbf6c0f7103cdbaae1"
 NGX_GEOIP2_COMMIT="445df24ef3781e488cee3dfe8a1e111997fc1dfe"
-OPENSSL_VERSION="3.5.7"
-OPENSSL_COMMIT="8cf17aaeb4599f8af87fefd810b5b5fee90fe69e"
-PCRE2_VERSION="10.47"
-PCRE2_SHA256="c08ae2388ef333e8403e670ad70c0a11f1eed021fd88308d7e02f596fcd9dc16"
-ZLIB_VERSION="1.3.1"
-ZLIB_SHA256="9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23"
+NGX_NDK_COMMIT="bd44d16302273052d6005d7bdb55f74e23813de3"
+NGX_HEADERS_MORE_COMMIT="e30b10e0bb1cfb042d76ba3a865410ff95d65660"
+NGX_SET_MISC_COMMIT="4a4e2ce09ac8a6505a58ef8a2265ff42a87a0c9d"
+NGX_CACHE_PURGE_COMMIT="ccb36098b0570b7c30d9be2d22c26ee3440ca304" # nginx-modules 4.0.2
+NJS_TAG="1.0.2"
+NJS_COMMIT="72e6a980b9bf2a28ae2d568bbc3b6830a5d7c39e"
+
+# 编译目标指令集：native 最快但不可迁移；要跨机器部署请设 NGINX_MARCH=x86-64-v3
+NGINX_MARCH="${NGINX_MARCH:-auto}"
+
+# OpenSSL 4.x 已从 TLS group 列表中移除的曲线。命中即说明现有 nginx.conf 的
+# ssl_ecdh_curve 在新二进制下会直接 emerg: SSL_CTX_set1_curves_list(...) failed。
+OPENSSL4_REMOVED_CURVES="secp256k1 secp192k1 secp224k1 sect163k1 sect163r1 sect163r2 \
+sect193r1 sect193r2 sect233k1 sect233r1 sect239k1 sect283k1 sect283r1 sect409k1 \
+sect409r1 sect571k1 sect571r1 brainpoolP256r1 brainpoolP384r1 brainpoolP512r1"
 
 # =========================
 # 📖 参数说明
 # =========================
 usage() {
     cat <<EOF
-用法: $0 [--channel mainline|stable] [--plan] [--yes] [--help]
+用法: $0 [--channel mainline|stable] [--openssl <版本>] [--njs] [--plan] [--yes] [--help]
 
   --channel  直接选择主线版或稳定版，省略时交互选择
+  --openssl  OpenSSL 版本：latest(4.1.1) | lts(3.5.10) | 任意 tag 号（默认 latest）
+  --njs      静态编译 njs（默认已开启，加此项无副作用）
+  --no-njs   不编译 njs
   --yes      跳过安装确认（适合自动化执行）
   --plan     只显示当前版本、目标通道和变更范围
   --help     显示帮助
+
+环境变量:
+  NGINX_MARCH=auto|native|x86-64-v2|x86-64-v3|x86-64-v4     编译指令集（默认 auto：按 CPU 实测能力
+                                              落到可移植的 x86-64-vN 基线）
+  NGINX_BUILD_ROOT=/path                             编译临时目录（默认 /var/tmp）
+  DEBUG=1                                            保留编译目录并输出追踪
 EOF
 }
 
@@ -103,12 +168,49 @@ parse_args() {
                 esac
                 shift 2
                 ;;
+            --openssl)
+                [[ $# -ge 2 ]] || { echo "❌ --openssl 缺少参数" >&2; exit 2; }
+                resolve_openssl_target "$2" || exit 2
+                shift 2
+                ;;
+            --njs) WITH_NJS=1; shift ;;
+            --no-njs) WITH_NJS=0; shift ;;
             --yes|-y) ASSUME_YES=1; shift ;;
-            --plan) PLAN_ONLY=1; shift ;;
+            --plan|--dry-run) PLAN_ONLY=1; shift ;;
             --help|-h) usage; exit 0 ;;
             *) echo "❌ 未知参数: $1" >&2; usage >&2; exit 2 ;;
         esac
     done
+}
+
+# 把 --openssl 的入参解析成 (版本, commit) 二元组。
+# latest/lts 走固定发布包；其他版本号现场查 tag 对应的 commit。
+resolve_openssl_target() {
+    local want=$1
+    case "$want" in
+        latest|"$OPENSSL_LATEST_VERSION")
+            OPENSSL_VERSION="$OPENSSL_LATEST_VERSION"
+            OPENSSL_SHA256="$OPENSSL_LATEST_SHA256"
+            OPENSSL_COMMIT=""
+            return 0 ;;
+        lts|3.5|"$OPENSSL_LTS_VERSION")
+            OPENSSL_VERSION="$OPENSSL_LTS_VERSION"
+            OPENSSL_SHA256="$OPENSSL_LTS_SHA256"
+            OPENSSL_COMMIT=""
+            return 0 ;;
+    esac
+    [[ "$want" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] \
+        || { echo "❌ --openssl 需要 latest|lts|X.Y.Z，收到: $want" >&2; return 1; }
+    local sha
+    sha=$(resolve_tag_commit "https://github.com/openssl/openssl.git" "openssl-${want}")
+    if [[ ! "$sha" =~ ^[0-9a-f]{40}$ ]]; then
+        echo "❌ 查不到 OpenSSL $want 的 tag commit（版本号不存在或网络不可用）" >&2
+        return 1
+    fi
+    OPENSSL_SHA256=""
+    OPENSSL_VERSION="$want"
+    OPENSSL_COMMIT="$sha"
+    return 0
 }
 
 # Keep every external request on the same path.  curl, wget and git each have
@@ -162,8 +264,71 @@ print_step() {
 # =========================
 # 🛡 前置检查
 # =========================
+# OpenSSL 4.x 兼容性预检：4.x 把一批老曲线从 TLS group 列表里删掉了，
+# 若 nginx.conf 仍写着它们，新二进制会直接 emerg 起不来（编译 5 分钟才发现不值得）。
+# 已知不兼容时提前退出；编译后仍由新二进制检查完整配置。
+preflight_curve_compat() {
+    local major
+    major=$(awk -F. '{print $1}' <<<"$OPENSSL_VERSION")
+    [[ "$major" -lt 4 ]] && return 0
+
+    local conf files=() bad_found=0
+    while IFS= read -r conf; do files+=("$conf"); done < <(
+        { echo /etc/nginx/nginx.conf
+          find /etc/nginx/conf.d /etc/nginx/sites-enabled -name '*.conf' 2>/dev/null; } \
+        | while read -r f; do [[ -f "$f" ]] && echo "$f"; done | sort -u)
+    [[ ${#files[@]} -eq 0 ]] && return 0
+
+    local line curves c hit
+    for conf in "${files[@]}"; do
+        while IFS= read -r line; do
+            curves=$(sed -E 's/.*ssl_ecdh_curve[[:space:]]+([^;]+);.*/\1/' <<<"$line" | tr ':' ' ')
+            local -a hits=()
+            for c in $curves; do
+                for hit in $OPENSSL4_REMOVED_CURVES; do
+                    [[ "$c" == "$hit" ]] && hits+=("$c")
+                done
+            done
+            if [[ ${#hits[@]} -gt 0 ]]; then
+                bad_found=1
+                print_msg WARN "OpenSSL ${OPENSSL_VERSION} 已不支持这些 TLS 曲线: ${hits[*]}"
+                print_msg INFO "  位置: ${conf}"
+                print_msg INFO "  该行: ${line#"${line%%[![:space:]]*}"}"
+                print_msg INFO "  修法: 删掉不支持的曲线即可，例如 -> ssl_ecdh_curve X25519:secp384r1;"
+                print_msg INFO "  (OpenSSL 4.x 可用组: secp256r1 secp384r1 secp521r1 x25519 x448 及 ML-KEM 混合组)"
+            fi
+        done < <(grep -hE '^[[:space:]]*ssl_ecdh_curve[[:space:]]+[^#]*;' "$conf" 2>/dev/null)
+    done
+    if [[ "$bad_found" -eq 1 ]]; then
+        print_msg ERROR "请先更新以上 TLS 曲线配置，再构建 OpenSSL ${OPENSSL_VERSION}"
+        print_msg INFO "备选：用 $0 --openssl lts （切到 3.5.x LTS）"
+        return 1
+    fi
+    return 0
+}
+
+# 收割历史残留编译目录。默认只删 2 天前的 nginx-build.*，避免删掉正在进行的编译；
+# 编完即清的即时清理在 cleanup() 里仍然保留。独立 cron 见 nginx_build_gc.sh。
+prune_stale_build_dirs() {
+    local root="${1:-/var/tmp}"
+    local keep_days="${NGINX_BUILD_KEEP_DAYS:-2}"
+    local d n=0 freed=0
+    local before_kb
+    before_kb=$(df -Pk "$root" 2>/dev/null | awk 'NR==2{print $4}')
+    while IFS= read -r d; do
+        [[ -z "$d" ]] && continue
+        freed=$((freed + $(du -sk "$d" 2>/dev/null | awk '{print $1}')))
+        rm -rf -- "$d" && n=$((n+1))
+    done < <(find "$root" -maxdepth 1 -mindepth 1 -type d -name 'nginx-build.*' \
+                -mtime +"$keep_days" 2>/dev/null)
+    if [[ "$n" -gt 0 ]]; then
+        print_msg INFO "已收割 ${n} 个残留编译目录（${keep_days} 天前，释放约 $((freed/1024))MB）"
+    fi
+}
+
 select_build_root() {
-    # /tmp 常是小容量 tmpfs；在实际编译目录所在文件系统检查空间。
+    # 注意：/var/tmp 会被 systemd-tmpfiles 定期清理（默认 30 天），
+    #       想要可复现的构建产物请用 NGINX_BUILD_ROOT 指到持久目录。
     local free_mb candidate checked="" selected=""
     local -a candidates=()
     if [[ -n "${NGINX_BUILD_ROOT:-}" ]]; then
@@ -231,6 +396,7 @@ preflight() {
     chmod 0700 "$BUILD_DIR" \
         || { print_msg ERROR "无法设置临时编译目录权限: $BUILD_DIR"; exit 1; }
     print_msg INFO "编译目录: ${BUILD_DIR}（可用 ${free_mb}MB）"
+    prune_stale_build_dirs "$selected"
 
     # 内核版本检查（kTLS 需要 4.17+）
     local kver
@@ -262,7 +428,16 @@ preflight() {
         print_msg WARN "以下命令未找到（将在安装依赖后重新检查）: ${missing[*]}"
     fi
 
-    print_msg SUCCESS "前置检查完成（🖥️  CPU: ${CPU_CORES} 核 | 🐧 内核: $(uname -r)）"
+    # http_v3 依赖 OpenSSL 3.2+ 的 QUIC API，版本不够直接拦下
+    local ossl_major ossl_minor
+    ossl_major=$(awk -F. '{print $1}' <<<"$OPENSSL_VERSION")
+    ossl_minor=$(awk -F. '{print $2}' <<<"$OPENSSL_VERSION")
+    if (( ossl_major < 3 )) || { (( ossl_major == 3 )) && (( ossl_minor < 2 )); }; then
+        print_msg ERROR "OpenSSL ${OPENSSL_VERSION} 不满足 --with-http_v3_module 要求（需 >= 3.2）"
+        exit 1
+    fi
+
+    print_msg SUCCESS "前置检查完成（🖥️  CPU: ${CPU_CORES} 核 | 🐧 内核: $(uname -r) | 🔐 OpenSSL: ${OPENSSL_VERSION}）"
 }
 
 detect_nginx_identity() {
@@ -679,7 +854,7 @@ clone_pinned_repo() {
         [[ -n "$NETWORK_PROXY" ]] && git_args=(-c "http.proxy=$NETWORK_PROXY")
         if git init -q "$destination" \
             && git -C "$destination" remote add origin "$url" \
-            && git ${git_args[@]+"${git_args[@]}"} -C "$destination" fetch --quiet --depth=1 --no-tags origin "$commit" \
+            && timeout 180 git ${git_args[@]+"${git_args[@]}"} -C "$destination" fetch --quiet --depth=1 --no-tags origin "$commit" \
             && git -C "$destination" checkout --quiet --detach FETCH_HEAD; then
             ok=1
             break
@@ -699,6 +874,17 @@ clone_pinned_repo() {
         return 1
     fi
     print_msg SUCCESS "$desc 固定提交校验通过（${commit:0:12}）🔐"
+}
+
+# annotated tag 优先取解引用 commit，也支持 lightweight tag。
+resolve_tag_commit() {
+    local repo_url=$1 tag="refs/tags/$2"
+    configure_network_proxy
+    local -a git_args=()
+    [[ -n "$NETWORK_PROXY" ]] && git_args=(-c "http.proxy=$NETWORK_PROXY")
+    timeout 30 git ${git_args[@]+"${git_args[@]}"} ls-remote --tags "$repo_url" "$tag" "$tag^{}" 2>/dev/null \
+        | awk -v tag="$tag" '$2 == tag { direct=$1 } $2 == tag "^{}" { peeled=$1 }
+            END { print (peeled != "" ? peeled : direct) }'
 }
 
 # =========================
@@ -728,7 +914,7 @@ download_dependencies() {
         print_msg INFO "ngx_brotli 已存在，跳过克隆"
     fi
 
-    # --- ngx_http_geoip2_module（固定提交）---
+    # --- ngx_http_geoip2_module（固定提交，同时提供 http 与 stream 版）---
     if [[ ! -d "$BUILD_DIR/ngx_http_geoip2_module" ]]; then
         print_msg INFO "📥 下载固定版本 ngx_http_geoip2_module..."
         clone_pinned_repo https://github.com/leev/ngx_http_geoip2_module.git \
@@ -739,14 +925,76 @@ download_dependencies() {
         print_msg INFO "ngx_http_geoip2_module 已存在，跳过克隆"
     fi
 
-    # --- OpenSSL（固定 LTS release commit）---
-    if [[ ! -d "$BUILD_DIR/openssl" ]]; then
-        print_msg INFO "📌 使用固定 OpenSSL LTS: $OPENSSL_VERSION"
-        clone_pinned_repo https://github.com/openssl/openssl.git \
-            "$BUILD_DIR/openssl" "$OPENSSL_COMMIT" \
-            "OpenSSL $OPENSSL_VERSION" || exit 1
+    # --- ngx_devel_kit：set-misc 的依赖，必须先于 set-misc 编入 ---
+    if [[ ! -d "$BUILD_DIR/ngx_devel_kit" ]]; then
+        print_msg INFO "📥 下载固定版本 ngx_devel_kit (NDK)..."
+        clone_pinned_repo https://github.com/simpl/ngx_devel_kit.git \
+            "$BUILD_DIR/ngx_devel_kit" "$NGX_NDK_COMMIT" "ngx_devel_kit" || exit 1
     else
-        print_msg INFO "OpenSSL 已存在，跳过克隆"
+        print_msg INFO "ngx_devel_kit 已存在，跳过克隆"
+    fi
+
+    # --- headers-more：more_set_headers / more_clear_headers，绕开 add_header 继承陷阱 ---
+    if [[ ! -d "$BUILD_DIR/headers-more-nginx-module" ]]; then
+        print_msg INFO "📥 下载固定版本 headers-more-nginx-module..."
+        clone_pinned_repo https://github.com/openresty/headers-more-nginx-module.git \
+            "$BUILD_DIR/headers-more-nginx-module" "$NGX_HEADERS_MORE_COMMIT" \
+            "headers-more-nginx-module" || exit 1
+    else
+        print_msg INFO "headers-more-nginx-module 已存在，跳过克隆"
+    fi
+
+    # --- set-misc：更灵活的内置变量处理，配合 geoip 写复合 ACL ---
+    if [[ ! -d "$BUILD_DIR/set-misc-nginx-module" ]]; then
+        print_msg INFO "📥 下载固定版本 set-misc-nginx-module..."
+        clone_pinned_repo https://github.com/openresty/set-misc-nginx-module.git \
+            "$BUILD_DIR/set-misc-nginx-module" "$NGX_SET_MISC_COMMIT" \
+            "set-misc-nginx-module" || exit 1
+    else
+        print_msg INFO "set-misc-nginx-module 已存在，跳过克隆"
+    fi
+
+    # --- ngx_cache_purge：使用 nginx-modules 维护分支，按缓存键清理---
+    if [[ ! -d "$BUILD_DIR/ngx_cache_purge" ]]; then
+        print_msg INFO "📥 下载固定版本 ngx_cache_purge..."
+        clone_pinned_repo https://github.com/nginx-modules/ngx_cache_purge.git \
+            "$BUILD_DIR/ngx_cache_purge" "$NGX_CACHE_PURGE_COMMIT" \
+            "ngx_cache_purge" || exit 1
+    else
+        print_msg INFO "ngx_cache_purge 已存在，跳过克隆"
+    fi
+
+    # --- njs（可选）---
+    if [[ "$WITH_NJS" -eq 1 ]]; then
+        if [[ ! -d "$BUILD_DIR/njs" ]]; then
+            print_msg INFO "📥 下载 njs ${NJS_TAG}..."
+            clone_pinned_repo https://github.com/nginx/njs.git \
+                "$BUILD_DIR/njs" "$NJS_COMMIT" "njs" || exit 1
+        else
+            print_msg INFO "njs 已存在，跳过克隆"
+        fi
+    fi
+
+    # 默认版和 LTS 使用经过 SHA-256 校验的官方发布包；其他版本下载 tag 对应提交。
+    if [[ ! -d "$BUILD_DIR/openssl" ]]; then
+        print_msg INFO "📌 使用固定 OpenSSL: $OPENSSL_VERSION"
+        if [[ -n "$OPENSSL_SHA256" ]]; then
+            local openssl_tag="openssl-$OPENSSL_VERSION"
+            local openssl_archive="$BUILD_DIR/$openssl_tag.tar.gz"
+            download_verified_archive \
+                "https://github.com/openssl/openssl/releases/download/$openssl_tag/$openssl_tag.tar.gz" \
+                "$openssl_archive" "OpenSSL $OPENSSL_VERSION" "$OPENSSL_SHA256" \
+                || exit 1
+            tar -xzf "$openssl_archive" -C "$BUILD_DIR" \
+                && mv "$BUILD_DIR/$openssl_tag" "$BUILD_DIR/openssl" \
+                || { print_msg ERROR "OpenSSL 源码解压失败"; exit 1; }
+            rm -f "$openssl_archive"
+        else
+            clone_pinned_repo https://github.com/openssl/openssl.git \
+                "$BUILD_DIR/openssl" "$OPENSSL_COMMIT" "OpenSSL $OPENSSL_VERSION" || exit 1
+        fi
+    else
+        print_msg INFO "OpenSSL 已存在，跳过下载"
     fi
 
     # --- PCRE2（固定 release 资产及 SHA-256）---
@@ -785,7 +1033,7 @@ download_dependencies() {
 
         # 先获取顶层目录名再解压，避免 tar 路径假设（可移植）
         local top_dir
-        top_dir=$(tar -tzf "$zlib_tar" | head -1 | cut -d/ -f1)
+        top_dir=$(tar -tzf "$zlib_tar" | awk -F/ 'NR == 1 { print $1 }')
         tar -xzf "$zlib_tar" -C "$BUILD_DIR" \
             || { print_msg ERROR "zlib 解压失败"; exit 1; }
         mv "$BUILD_DIR/$top_dir" "$BUILD_DIR/zlib" \
@@ -859,26 +1107,160 @@ backup_nginx() {
 }
 
 # =========================
+# 🧾 构建清单（可复现性）
+# /var/tmp 会被 systemd-tmpfiles 清理，源码目录早晚消失。
+# 把“这次到底用了哪些版本”落盘到持久目录，下次能照着重建。
+# =========================
+write_build_manifest() {
+    local nginx_version=$1 binary=$2
+    MANIFEST_FILE="$BACKUP_DIR/manifest_$(date +%Y%m%d_%H%M%S).txt"
+    {
+        echo "# Nginx 构建清单"
+        echo "生成时间: $(date -Is)"
+        echo "主机: $(hostname)  内核: $(uname -r)  架构: $(uname -m)"
+        echo "编译器: $(gcc --version 2>/dev/null | head -1)"
+        echo
+        echo "## Nginx"
+        echo "version=$nginx_version"
+        echo "source=https://nginx.org/download/${nginx_version}.tar.gz"
+        echo "sha256=$(sha256sum "$BUILD_DIR/${nginx_version}.tar.gz" 2>/dev/null | awk '{print $1}')"
+        echo
+        echo "## 依赖"
+        echo "openssl_version=$OPENSSL_VERSION"
+        if [[ -n "$OPENSSL_SHA256" ]]; then
+            echo "openssl_sha256=$OPENSSL_SHA256"
+        else
+            echo "openssl_commit=$OPENSSL_COMMIT"
+        fi
+        echo "pcre2_version=$PCRE2_VERSION"
+        echo "pcre2_sha256=$PCRE2_SHA256"
+        echo "zlib_version=$ZLIB_VERSION"
+        echo "zlib_sha256=$ZLIB_SHA256"
+        echo
+        echo "## 第三方模块"
+        echo "ngx_brotli=$(git -C "$BUILD_DIR/ngx_brotli" rev-parse HEAD 2>/dev/null)"
+        echo "brotli=$(git -C "$BUILD_DIR/ngx_brotli/deps/brotli" rev-parse HEAD 2>/dev/null)"
+        echo "ngx_http_geoip2_module=$(git -C "$BUILD_DIR/ngx_http_geoip2_module" rev-parse HEAD 2>/dev/null)"
+        echo "ngx_devel_kit=$(git -C "$BUILD_DIR/ngx_devel_kit" rev-parse HEAD 2>/dev/null)"
+        echo "headers_more=$(git -C "$BUILD_DIR/headers-more-nginx-module" rev-parse HEAD 2>/dev/null)"
+        echo "set_misc=$(git -C "$BUILD_DIR/set-misc-nginx-module" rev-parse HEAD 2>/dev/null)"
+        echo "ngx_cache_purge=$(git -C "$BUILD_DIR/ngx_cache_purge" rev-parse HEAD 2>/dev/null)"
+        if [[ "$WITH_NJS" -eq 1 ]]; then
+            echo "njs=$(git -C "$BUILD_DIR/njs" rev-parse HEAD 2>/dev/null)"
+        fi
+        echo
+        echo "## 编译参数"
+        echo "march=$NGINX_MARCH"
+        echo "ktls=$KTLS_SUPPORTED"
+        echo "cores=$CPU_CORES"
+        echo
+        echo "## configure 参数"
+        "$binary" -V 2>&1
+    } > "$MANIFEST_FILE" && chmod 0600 "$MANIFEST_FILE" \
+        || { print_msg ERROR "无法写入构建清单: $MANIFEST_FILE"; return 1; }
+    print_msg INFO "构建清单: $MANIFEST_FILE"
+}
+
+# =========================
 # 🔧 检测 CPU 特性，生成最优 CFLAGS
 # =========================
-get_cpu_flags() {
-    local flags="-march=native -mtune=native"
-    # 按优先级依次检测，取最高可用指令集
-    if grep -q "avx512" /proc/cpuinfo 2>/dev/null; then
-        flags+=" -mavx512f"
-    elif grep -q "avx2" /proc/cpuinfo 2>/dev/null; then
-        flags+=" -mavx2"
-    elif grep -q "avx" /proc/cpuinfo 2>/dev/null; then
-        flags+=" -mavx"
-    fi
-    echo "$flags"
+# 指令集：默认 auto = 按当前硬件的实测能力，落到「可移植的微架构级别」。
+# 关键区别：
+#   native      -> 绑定这一颗 CPU 的具体型号，换同代低频/异代机器都可能 illegal instruction
+#   x86-64-v2/3/4 -> 只要求该级别的最低公共指令集，同级别机器都能跑
+# 因此 auto 在 x86_64 上优先给 vN；只有显式 NGINX_MARCH=native 才恢复旧行为。
+detect_cpu_flags() {
+    local mode="${NGINX_MARCH:-auto}"
+    case "$mode" in
+        native)
+            print_msg WARN "NGINX_MARCH=native：产物将绑定当前 CPU 型号，仅适合“只在本机跑”" >&2
+            echo "-march=native -mtune=native"
+            return 0
+            ;;
+        auto|"")
+            ;;
+        *)
+            echo "-march=${mode}"
+            return 0
+            ;;
+    esac
+
+    local arch
+    arch=$(uname -m)
+    case "$arch" in
+        x86_64|amd64)
+            # 取全部虚拟 CPU 共有的 flags，再确认编译器接受该级别。
+            local common level feature supported
+            common=$(awk -F: '/^flags[[:space:]]*:/ {
+                cores++
+                n = split($2, flags, /[[:space:]]+/)
+                for (i = 1; i <= n; i++) if (flags[i] != "") seen[flags[i]]++
+            } END { for (flag in seen) if (seen[flag] == cores) printf "%s ", flag }' /proc/cpuinfo)
+            local v2="cx16 lahf_lm popcnt pni ssse3 sse4_1 sse4_2"
+            local v3="$v2 avx avx2 bmi1 bmi2 f16c fma abm movbe xsave"
+            local v4="$v3 avx512f avx512bw avx512cd avx512dq avx512vl"
+            for level in 4 3 2; do
+                local requirements="v$level"
+                supported=1
+                for feature in ${!requirements}; do
+                    if [[ " $common" != *" $feature "* ]]; then
+                        supported=0
+                        break
+                    fi
+                done
+                if [[ "$supported" -eq 1 ]] && cc "-march=x86-64-v$level" -x c -fsyntax-only /dev/null >/dev/null 2>&1; then
+                    print_msg INFO "指令集探测: x86-64-v$level" >&2
+                    echo "-march=x86-64-v$level"
+                    return 0
+                fi
+            done
+            print_msg INFO "指令集探测: 使用编译器默认基线" >&2
+            ;;
+        aarch64|arm64)
+            # aarch64 上 -march=native 会绑具体核心实现；用编译器默认基线最稳
+            print_msg INFO "指令集探测: aarch64 → 使用编译器默认基线（不指定 -march）" >&2
+            echo ""
+            ;;
+        *)
+            print_msg INFO "指令集探测: 未知架构 ${arch} → 不指定 -march" >&2
+            echo ""
+            ;;
+    esac
 }
+
+# 保留旧函数名，避免外部脚本调用时找不到
+get_cpu_flags() { detect_cpu_flags; }
 
 # =========================
 # ⚙️  编译并安装 Nginx
 # 修复：增加源码目录存在性检查，避免 cd 到不存在的路径后静默失败
 # =========================
-compile_and_install() {
+# 预编 njs 静态库（见 compile_and_install 里的说明）
+prebuild_njs() {
+    local njs_dir="$BUILD_DIR/njs"
+    [[ -d "$njs_dir" ]] || { print_msg ERROR "njs 源码目录不存在: $njs_dir"; return 1; }
+    print_step "预编译 njs 静态库"
+    local njs_cflags=$1
+    # 剥掉 -Wp,-D_FORTIFY_SOURCE=*：njs 自己会加，重复定义在 -Werror 下直接编译失败
+    njs_cflags=$(printf '%s' "$njs_cflags" | sed -E 's/-Wp,-D_FORTIFY_SOURCE=[0-9]+//g' | tr -s ' ')
+    print_msg INFO "njs CFLAGS: $njs_cflags"
+    (
+        cd "$njs_dir" || exit 1
+        if [[ -f build/Makefile ]]; then make clean >/dev/null 2>&1 || true; fi
+        CFLAGS="$njs_cflags" CC=gcc ./configure \
+            --no-openssl --no-libxml2 --no-zlib --no-pcre --no-quickjs \
+            >> "$LOG_FILE" 2>&1 || { echo "njs-configure-failed"; exit 1; }
+        make libnjs -j"$CPU_CORES" >> "$LOG_FILE" 2>&1 || { echo "njs-make-failed"; exit 1; }
+    ) || { print_msg ERROR "njs 预编译失败，详见 $LOG_FILE"; return 1; }
+    if [[ ! -f "$njs_dir/build/libnjs.a" ]]; then
+        print_msg ERROR "未生成 $njs_dir/build/libnjs.a"
+        return 1
+    fi
+    print_msg SUCCESS "njs 静态库就绪（$(du -h "$njs_dir/build/libnjs.a" | awk '{print $1}')）✅"
+    return 0
+}
+
+build_nginx() {
     local version=$1
     local src_dir="$BUILD_DIR/$version"
     print_step "编译安装 Nginx $version"
@@ -902,19 +1284,45 @@ compile_and_install() {
     fi
 
     # --- 构建参数 ---
-    local openssl_opts="enable-ec_nistp_64_gcc_128 no-nextprotoneg no-weak-ssl-ciphers no-ssl3 enable-tls1_3"
+    local openssl_opts="no-nextprotoneg no-weak-ssl-ciphers"
+    if [[ "$(uname -m)" == x86_64 ]]; then
+        openssl_opts="$openssl_opts enable-ec_nistp_64_gcc_128"
+    fi
     [[ "$KTLS_SUPPORTED" -eq 1 ]] && openssl_opts="enable-ktls $openssl_opts"
+    # no-ssl3 在 OpenSSL 4.x 已成为“Deprecated options”，只在 3.x 下追加
+    if [[ "$(awk -F. '{print $1}' <<<"$OPENSSL_VERSION")" -lt 4 ]]; then
+        openssl_opts="$openssl_opts no-ssl3"
+    fi
 
     local cpu_flags
-    cpu_flags=$(get_cpu_flags)
-    print_msg INFO "🔧 CPU 特性标志: $cpu_flags"
+    cpu_flags=$(detect_cpu_flags)
+    print_msg INFO "🔧 CPU 特性标志: ${cpu_flags:-<无>}（NGINX_MARCH=${NGINX_MARCH}，架构 $(uname -m)）"
 
     # 修复：-O3 在部分 GCC 版本下有优化激进导致的潜在问题，改为 -O2 更稳定；
     #       移除已废弃的 --param=ssp-buffer-size（GCC 10+ 会告警）
     local cflags="-O2 -pipe -Wall -Wp,-D_FORTIFY_SOURCE=2 -fexceptions -fstack-protector-strong -fPIC $cpu_flags"
 
+    local -a add_modules=(
+        --add-module="$BUILD_DIR/ngx_brotli"
+        --add-module="$BUILD_DIR/ngx_http_geoip2_module"
+        --add-module="$BUILD_DIR/ngx_devel_kit"
+        --add-module="$BUILD_DIR/headers-more-nginx-module"
+        --add-module="$BUILD_DIR/set-misc-nginx-module"
+        --add-module="$BUILD_DIR/ngx_cache_purge"
+    )
+    [[ "$WITH_NJS" -eq 1 ]] && add_modules+=(--add-module="$BUILD_DIR/njs/nginx")
+
     print_msg INFO "⚙️  配置编译选项..."
-    CFLAGS="$cflags" CXXFLAGS="$cflags" \
+    local brotli_dir="$BUILD_DIR/ngx_brotli/deps/brotli"
+    print_msg INFO "编译 Brotli 静态库..."
+    cmake -S "$brotli_dir" -B "$brotli_dir/out" \
+        -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+        -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_C_FLAGS_RELEASE="$cflags -DNDEBUG" \
+        >> "$LOG_FILE" 2>&1 \
+        && cmake --build "$brotli_dir/out" --target brotlienc --parallel "$CPU_CORES" \
+            >> "$LOG_FILE" 2>&1 \
+        || { print_msg ERROR "Brotli 静态库编译失败，详见 $LOG_FILE"; exit 1; }
+
     ./configure \
         --prefix=/etc/nginx \
         --sbin-path=/usr/sbin/nginx \
@@ -937,10 +1345,9 @@ compile_and_install() {
         --with-http_addition_module \
         --with-http_auth_request_module \
         --with-http_dav_module \
-        --with-http_flv_module \
+        --with-http_degradation_module \
         --with-http_gunzip_module \
         --with-http_gzip_static_module \
-        --with-http_mp4_module \
         --with-http_random_index_module \
         --with-http_realip_module \
         --with-http_secure_link_module \
@@ -950,26 +1357,40 @@ compile_and_install() {
         --with-http_sub_module \
         --with-http_v2_module \
         --with-http_v3_module \
-        --with-mail \
-        --with-mail_ssl_module \
         --with-stream \
         --with-stream_realip_module \
         --with-stream_ssl_module \
         --with-stream_ssl_preread_module \
+        --without-http_autoindex_module \
+        --without-http_userid_module \
         --with-pcre="$BUILD_DIR/pcre2" \
         --with-pcre-jit \
         --with-openssl="$BUILD_DIR/openssl" \
         --with-openssl-opt="$openssl_opts" \
         --with-zlib="$BUILD_DIR/zlib" \
-        --add-module="$BUILD_DIR/ngx_brotli" \
-        --add-module="$BUILD_DIR/ngx_http_geoip2_module" \
+        "${add_modules[@]}" \
         --with-cc-opt="$cflags" \
-        --with-ld-opt="-Wl,-rpath,/usr/lib" \
+        --with-ld-opt="-Wl,-z,relro,-z,now" \
         || { print_msg ERROR "configure 失败，详情请查看: $LOG_FILE"; exit 1; }
+
+    # njs 必须“先单独编出 build/libnjs.a”，否则 nginx 生成的规则会用
+    # CC="gcc -fsigned-char" 带入空格，njs 的 configure 用 command -v 判定编译器会失败；
+    # 另外 njs 自带 -Wp,-D_FORTIFY_SOURCE 且开 -Werror，与我们的同名宏冲突。
+    # 所以：用干净的 CC 和剥掉该宏的 CFLAGS 预编，之后 nginx 的 make 会认为目标已最新而跳过。
+    if [[ "$WITH_NJS" -eq 1 ]]; then
+        prebuild_njs "$cflags" || { print_msg ERROR "njs 预编译失败，可用 --no-njs 跳过 njs"; exit 1; }
+    fi
 
     print_msg INFO "🔨 开始编译（使用 ${CPU_CORES} 核心并行，预计需要几分钟）..."
     make -j"$CPU_CORES" 2>&1 | tee -a "$LOG_FILE" \
         || { print_msg ERROR "编译失败，请查看: $LOG_FILE"; exit 1; }
+
+    assert_nginx_build "$src_dir/objs/nginx" || exit 1
+}
+
+compile_and_install() {
+    local version=$1 src_dir="$BUILD_DIR/$1"
+    build_nginx "$version"
 
     # 安装前先验证新二进制。升级时无需提前停止旧进程，避免安装失败造成停机。
     if [[ -f /etc/nginx/nginx.conf ]]; then
@@ -980,6 +1401,8 @@ compile_and_install() {
         print_msg ERROR "新编译二进制自检失败"
         exit 1
     fi
+
+    write_build_manifest "$version" "$src_dir/objs/nginx" || exit 1
 
     backup_nginx
     INSTALL_PENDING=1
@@ -1199,6 +1622,42 @@ verify_installation() {
         systemctl enable nginx 2>&1 | tee -a "$LOG_FILE" \
             || print_msg WARN "无法设置 Nginx 开机启动，请稍后手动检查"
     fi
+
+    assert_nginx_build "/proc/$(systemctl show nginx --property=MainPID --value)/exe" || exit 1
+}
+
+assert_nginx_build() {
+    local binary=$1 conf_line built_openssl token path
+    conf_line=$("$binary" -V 2>&1) \
+        || { print_msg ERROR "读取 Nginx 编译信息失败: $binary"; return 1; }
+    built_openssl=$(awk '/^built with OpenSSL / {print $4}' <<<"$conf_line")
+    if [[ "$built_openssl" != "$OPENSSL_VERSION" ]]; then
+        print_msg ERROR "Nginx OpenSSL 版本为 ${built_openssl:-未知}，预期 $OPENSSL_VERSION"
+        return 1
+    fi
+
+    local -a required=(
+        --with-http_v3_module --with-http_degradation_module
+        --without-http_autoindex_module --without-http_userid_module
+    )
+    for path in ngx_brotli ngx_http_geoip2_module ngx_devel_kit headers-more-nginx-module set-misc-nginx-module ngx_cache_purge; do
+        required+=("--add-module=$BUILD_DIR/$path")
+    done
+    [[ "$WITH_NJS" -eq 1 ]] && required+=("--add-module=$BUILD_DIR/njs/nginx")
+    conf_line=$(sed -n 's/^configure arguments: / /p' <<<"$conf_line")
+    for token in "${required[@]}"; do
+        if [[ "$conf_line " != *" $token "* ]]; then
+            print_msg ERROR "缺少编译参数: $token"
+            return 1
+        fi
+    done
+    for token in --with-mail --with-mail=dynamic --with-mail_ssl_module --with-http_flv_module --with-http_mp4_module; do
+        if [[ "$conf_line " == *" $token "* ]]; then
+            print_msg ERROR "发现已禁用的编译参数: $token"
+            return 1
+        fi
+    done
+    print_msg SUCCESS "已核对 Nginx 编译参数及 OpenSSL $OPENSSL_VERSION"
 }
 
 # =========================
@@ -1214,7 +1673,10 @@ show_summary() {
     echo -e "${C_CYAN}║${C_RESET}  📄 配置文件 : /etc/nginx/nginx.conf         ${C_CYAN}║${C_RESET}"
     echo -e "${C_CYAN}║${C_RESET}  📂 日志目录 : /var/log/nginx/               ${C_CYAN}║${C_RESET}"
     echo -e "${C_CYAN}║${C_RESET}  🔑 PID 文件 : /run/nginx.pid                ${C_CYAN}║${C_RESET}"
+    echo -e "${C_CYAN}║${C_RESET}  🔐 OpenSSL  : ${OPENSSL_VERSION}                        ${C_CYAN}║${C_RESET}"
     echo -e "${C_CYAN}║${C_RESET}  🧩 编译模块 : ${modules} 个                          ${C_CYAN}║${C_RESET}"
+    echo -e "${C_CYAN}║${C_RESET}  ⚙️  指令集   : ${NGINX_MARCH}  ($(uname -m))            ${C_CYAN}║${C_RESET}"
+    echo -e "${C_CYAN}║${C_RESET}  🧾 构建清单 : ${MANIFEST_FILE:-未生成}  ${C_CYAN}║${C_RESET}"
     echo -e "${C_CYAN}║${C_RESET}  📋 安装日志 : $LOG_FILE  ${C_CYAN}║${C_RESET}"
     echo -e "${C_CYAN}╠══════════════════════════════════════════════╣${C_RESET}"
     echo -e "${C_CYAN}║${C_RESET}  🛠  服务管理命令：                           ${C_CYAN}║${C_RESET}"
@@ -1247,10 +1709,11 @@ cleanup() {
         echo -e "  2️⃣  检查外网连通 : curl -I https://nginx.org"
         echo -e "  3️⃣  检查磁盘空间 : df -h /var/tmp /tmp /usr"
         echo -e "  4️⃣  检查内存余量 : free -h"
+        echo -e "  5️⃣  回退 OpenSSL : $0 --openssl lts   （切到 LTS 分支 3.5.x 重编）"
         if [[ "$0" == /proc/self/fd/* || "$0" == /dev/fd/* ]]; then
-            echo -e "  5️⃣  开启调试模式 : DEBUG=1 bash <(curl -fsSL https://raw.githubusercontent.com/BuBuXSY/Shell_Tools/main/Auto_Upgrade_Nginx.sh)"
+            echo -e "  6️⃣  开启调试模式 : DEBUG=1 bash <(curl -fsSL https://raw.githubusercontent.com/BuBuXSY/Shell_Tools/main/Auto_Upgrade_Nginx.sh)"
         else
-            echo -e "  5️⃣  开启调试模式 : DEBUG=1 bash $0"
+            echo -e "  6️⃣  开启调试模式 : DEBUG=1 bash $0"
         fi
         echo -e "${C_RED}━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━${C_RESET}\n"
     fi
@@ -1267,7 +1730,17 @@ main() {
     if [[ "$PLAN_ONLY" -eq 1 ]]; then
         printf 'Nginx 升级预览\n当前版本: '
         if command -v nginx >/dev/null 2>&1; then nginx -v 2>&1; else printf '未安装\n'; fi
+        printf '当前 OpenSSL: '
+        if command -v nginx >/dev/null 2>&1; then
+            nginx -V 2>&1 | grep -oE 'built with OpenSSL [0-9.]+' || printf '未知\n'
+        else
+            printf '未知\n'
+        fi
         printf '目标通道: %s\n' "${VERSION_CHANNEL:-"交互选择"}"
+        printf '目标 OpenSSL: %s\n' "$OPENSSL_VERSION"
+        printf 'PCRE2: %s | zlib: %s | njs: %s\n' "$PCRE2_VERSION" "$ZLIB_VERSION" \
+            "$([[ "$WITH_NJS" -eq 1 ]] && echo "$NJS_TAG" || echo 关闭)"
+        printf '指令集: %s\n' "$NGINX_MARCH"
         printf '变更范围: Nginx 二进制、配置、systemd 服务；执行前会备份并验证，失败时回滚。\n'
         return 0
     fi
@@ -1278,10 +1751,11 @@ main() {
     fi
 
     echo -e "\n${C_CYAN}╔══════════════════════════════════════════════╗${C_RESET}"
-    echo -e "${C_CYAN}║${C_GREEN}   🌉 Nginx 编译安装脚本 v2.1                 ${C_CYAN}║${C_RESET}"
+    echo -e "${C_CYAN}║${C_GREEN}   🌉 Nginx 编译安装脚本 v3.1                 ${C_CYAN}║${C_RESET}"
     echo -e "${C_CYAN}║${C_RESET}   By BuBuXSY | License: MIT                  ${C_CYAN}║${C_RESET}"
     echo -e "${C_CYAN}╚══════════════════════════════════════════════╝${C_RESET}\n"
 
+    preflight_curve_compat || return 1
     preflight
     trap 'exit 130' INT
     trap 'exit 143' TERM
@@ -1320,7 +1794,8 @@ main() {
     fi
 
     echo -e "\n${C_BLUE}📌 当前版本：${C_YELLOW}${installed_version}${C_RESET}"
-    echo -e "${C_BLUE}📌 目标版本：${C_GREEN}${target_version}${C_RESET}\n"
+    echo -e "${C_BLUE}📌 目标版本：${C_GREEN}${target_version}${C_RESET}"
+    echo -e "${C_BLUE}📌 目标 OpenSSL：${C_GREEN}${OPENSSL_VERSION}${C_RESET}\n"
 
     if [[ "$installed_version" == "$target_version" ]]; then
         print_msg WARN "⚠️  当前已是最新版本 $target_version"
@@ -1353,9 +1828,9 @@ main() {
     print_msg INFO "📂 解压源码..."
     tar -xzf "$tar_file" -C "$BUILD_DIR" \
         || { print_msg ERROR "源码解压失败（tar 文件可能不完整）"; exit 1; }
-    rm -f "$tar_file"   # 解压后即删，节省 /tmp 空间
-
+    # 注意：清单里要用这个 tar 的 sha256，所以放到 compile_and_install 之后再删
     compile_and_install "$target_version"
+    rm -f "$tar_file"
     create_nginx_config
     create_systemd_service
     verify_installation

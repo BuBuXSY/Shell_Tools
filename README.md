@@ -183,6 +183,8 @@ sudo ./system_config_backup.sh
 
 Nginx 源码编译默认在 `/var/tmp` 创建私有临时目录；若该位置空间不足，会尝试 `/tmp`。所选文件系统需至少有 2GB 可用空间。可用 `sudo NGINX_BUILD_ROOT=/data ./Auto_Upgrade_Nginx.sh --channel stable` 指定其他已有目录；编译结束后脚本会清理临时目录。
 
+OpenSSL 4.x 构建前会检查常见配置路径的 `ssl_ecdh_curve`。若预检发现 `secp256k1`，可以改为 `ssl_ecdh_curve X25519:secp384r1;`，然后重新运行。安装前，新二进制仍会执行 `nginx -t` 检查现有配置。用 `--no-njs` 可以关闭默认编入的 njs。
+
 首次安装时，如果系统还没有 `/etc/nginx/nginx.conf`，脚本会部署默认 HTTP 站点，使用 `/usr/share/nginx/html` 作为站点根目录，并加载 `conf.d/*.conf` 和 `sites-enabled/*`。配置默认隐藏版本号并开启常见文本类型的 gzip 压缩。已有的 `nginx.conf` 会保留。需要配置域名、HTTPS 或反向代理时，可参考下方的 Nginx 模板。
 
 ### 只读巡检类
@@ -270,7 +272,7 @@ export WEBHOOK_URL="https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=xxx"
 ## 🧷 关键运行语义
 
 - `install_cert.sh` 默认从官方 tag 下载 `acme.sh 3.1.3`，并校验 SHA-256 `efd12b265252f8875269960b6b31830731ccce2b3e6ff8e7ecfbee21fde35ab4`。覆盖 `ACME_SH_VERSION` 时必须同时提供对应的 `ACME_SH_SHA256`，否则拒绝安装。
-- `Auto_Upgrade_Nginx.sh` 会校验 Nginx 官方源码签名及签名者固定指纹；ngx_brotli、GeoIP2 模块和 OpenSSL 使用固定完整 commit，PCRE2 与 zlib 使用固定发布包 SHA-256。更新这些依赖时必须同步复核版本、commit 或摘要。
+- `Auto_Upgrade_Nginx.sh` 会校验 Nginx 官方源码签名及签名者固定指纹。默认 OpenSSL 4.1.1、`--openssl lts` 对应的 3.5.10、PCRE2 和 zlib 使用固定发布包 SHA-256。其余显式指定的 OpenSSL 版本先解析官方 tag。第三方静态模块使用固定 commit，Brotli 库沿用 ngx_brotli 的固定子模块提交。更新时需同步复核版本和校验值。
 - `update_frp.sh` 首次安装会生成权限为 `0600` 的本地回环占位配置并注册服务，但不会 enable/start。请先更换 token 或 OIDC、核对地址和端口、执行 `frpc verify -c /etc/frp/frpc.toml` 或 `frps verify -c /etc/frp/frps.toml`，再手动启动；升级已有安装时保留原服务启用/运行状态，失败则回滚事务。
 - `update_Country.sh` 只有在本地 MMDB 的结构检查与上次保存的 SHA-256 同时匹配时才发送 ETag / Last-Modified 条件请求；替换和失败回滚都在目标目录内暂存后原子切换。
 - `collect_repeat_dns.sh` 只轮转自身的监控日志，不会截断、覆盖或删除 MosDNS 正在写入的源查询日志。旧配置中的 `TRUNCATE_SOURCE_LOG=true` 已停用，仅产生告警；源日志请交给 MosDNS 或 `logrotate` 管理。
