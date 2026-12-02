@@ -1259,7 +1259,11 @@ build_nginx() {
 
     # 修复：-O3 在部分 GCC 版本下有优化激进导致的潜在问题，改为 -O2 更稳定；
     #       移除已废弃的 --param=ssp-buffer-size（GCC 10+ 会告警）
-    local cflags="-O2 -pipe -Wall -Wp,-D_FORTIFY_SOURCE=2 -fexceptions -fstack-protector-strong -fPIC $cpu_flags"
+    local cflags="-O2 -pipe -Wall -fexceptions -fstack-protector-strong -fPIC $cpu_flags"
+    # 保留发行版编译器默认的 FORTIFY 级别，仅在未定义时补上级别 2。
+    if ! cc -O2 -dM -E -x c /dev/null | grep '^#define _FORTIFY_SOURCE ' >/dev/null; then
+        cflags+=" -Wp,-D_FORTIFY_SOURCE=2"
+    fi
 
     local -a add_modules=(
         --add-module="$BUILD_DIR/ngx_brotli"
