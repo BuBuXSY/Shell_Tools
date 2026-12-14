@@ -222,9 +222,17 @@ check_shell_behavior() {
         return 0
     fi
 
-    if bats --print-output-on-failure "${test_files[@]}"; then
+    local bats_output
+    if bats_output=$(bats --print-output-on-failure "${test_files[@]}" 2>&1); then
+        printf '%s\n' "$bats_output"
         log_ok "Shell 行为测试通过"
     else
+        printf '%s\n' "$bats_output"
+        if [[ -n "${GITHUB_ACTIONS:-}" ]]; then
+            printf '%s\n' "$bats_output" | grep -E '^(not ok|#)' | head -20 | while IFS= read -r line; do
+                printf '::error::bats: %s\n' "${line//%/%25}"
+            done
+        fi
         fail "Shell 行为测试失败"
     fi
 }
