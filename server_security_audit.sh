@@ -289,7 +289,7 @@ check_firewall() {
         found=1
         if output=$(ufw status verbose 2>/dev/null); then
             printf '%s\n' "$output" | sed 's/^/   /'
-            if printf '%s\n' "$output" | grep -Eqi '^Status:[[:space:]]+active'; then
+            if grep -Eqi '^Status:[[:space:]]+active' <<< "$output"; then
                 ok "ufw 正在运行"
             else
                 warn "ufw 未启用"
