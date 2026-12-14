@@ -321,6 +321,8 @@ check_prerequisites() {
         fi
         LOCK_MODE='flock'
     else
+        # 配置可能覆盖 LOCK_FILE，mkdir 回退锁目录需按最终值重算
+        LOCK_DIR="${LOCK_FILE}.d"
         ensure_parent_directory "$LOCK_DIR"
         if ! mkdir "$LOCK_DIR" 2>/dev/null; then
             log_warn "已有 DNS 监控任务运行，退出以避免并发覆盖"
