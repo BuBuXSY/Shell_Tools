@@ -1254,7 +1254,7 @@ build_nginx() {
 
     local cpu_flags
     cpu_flags=$(detect_cpu_flags)
-    print_msg INFO "🔧 CPU 特性标志: ${cpu_flags:-<无>}（NGINX_MARCH=${NGINX_MARCH}，架构 $(uname -m)）"
+    print_msg INFO "🔧 CPU 特性标志: ${cpu_flags:-"<无>"}（NGINX_MARCH=${NGINX_MARCH}，架构 $(uname -m)）"
 
     # 修复：-O3 在部分 GCC 版本下有优化激进导致的潜在问题，改为 -O2 更稳定；
     #       移除已废弃的 --param=ssp-buffer-size（GCC 10+ 会告警）
@@ -1594,7 +1594,7 @@ assert_nginx_build() {
         || { print_msg ERROR "读取 Nginx 编译信息失败: $binary"; return 1; }
     built_openssl=$(awk '/^built with OpenSSL / {print $4}' <<<"$conf_line")
     if [[ "$built_openssl" != "$OPENSSL_VERSION" ]]; then
-        print_msg ERROR "Nginx OpenSSL 版本为 ${built_openssl:-未知}，预期 $OPENSSL_VERSION"
+        print_msg ERROR "Nginx OpenSSL 版本为 ${built_openssl:-"未知"}，预期 $OPENSSL_VERSION"
         return 1
     fi
 
@@ -1638,7 +1638,7 @@ show_summary() {
     echo -e "${C_CYAN}║${C_RESET}  🔐 OpenSSL  : ${OPENSSL_VERSION}                        ${C_CYAN}║${C_RESET}"
     echo -e "${C_CYAN}║${C_RESET}  🧩 编译模块 : ${modules} 个                          ${C_CYAN}║${C_RESET}"
     echo -e "${C_CYAN}║${C_RESET}  ⚙️  指令集   : ${NGINX_MARCH}  ($(uname -m))            ${C_CYAN}║${C_RESET}"
-    echo -e "${C_CYAN}║${C_RESET}  🧾 构建清单 : ${MANIFEST_FILE:-未生成}  ${C_CYAN}║${C_RESET}"
+    echo -e "${C_CYAN}║${C_RESET}  🧾 构建清单 : ${MANIFEST_FILE:-"未生成"}  ${C_CYAN}║${C_RESET}"
     echo -e "${C_CYAN}║${C_RESET}  📋 安装日志 : $LOG_FILE  ${C_CYAN}║${C_RESET}"
     echo -e "${C_CYAN}╠══════════════════════════════════════════════╣${C_RESET}"
     echo -e "${C_CYAN}║${C_RESET}  🛠  服务管理命令：                           ${C_CYAN}║${C_RESET}"
