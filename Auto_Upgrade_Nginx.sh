@@ -52,7 +52,7 @@
 #      native 仍可用 NGINX_MARCH=native 显式打开。
 #      这样二进制不会绑死当前 CPU 型号，换同指令集级别的机器仍能跑。
 #   4. 编译目录仍是“编完即清”，另外新增启动时收割历史残留（默认 2 天前的
-#      nginx-build.*），并配套 cron 清理脚本 nginx_build_gc.sh。
+#      nginx-build.*），可按需自行配置 cron 定期清理（仓库未附带独立 cron 脚本）。
 # ====================================================
 
 set -uo pipefail
@@ -299,7 +299,7 @@ preflight_curve_compat() {
 }
 
 # 收割历史残留编译目录。默认只删 2 天前的 nginx-build.*，避免删掉正在进行的编译；
-# 编完即清的即时清理在 cleanup() 里仍然保留。独立 cron 见 nginx_build_gc.sh。
+# 编完即清的即时清理在 cleanup() 里仍然保留。如需独立 cron 定期清理，可自行配置调用本函数的清理逻辑。
 prune_stale_build_dirs() {
     local root="${1:-/var/tmp}"
     local keep_days="${NGINX_BUILD_KEEP_DAYS:-2}"
@@ -901,7 +901,7 @@ download_latest_module() {
             END {print (peeled != "" ? peeled : direct)}
         ' <<<"$refs")
     fi
-    print_msg INFO "📥 $name 上游 $tag（${commit:0:12}）"
+    print_msg INFO "📥 $name 上游 ${tag}（${commit:0:12}）"
     clone_pinned_repo "$url" "$BUILD_DIR/$name" "$commit" "$name"
 }
 
