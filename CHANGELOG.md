@@ -1,21 +1,21 @@
-# Changelog
-
-- Router diagnostics now classify risk and emit recommendations; remote inspection now supports per-host JSON records including connection failures.
-
-- Self-heal diagnostics now report severity, failed systemd service count, recommendations, and a JSON contract; server benchmarks now include a score and elapsed time.
-
-- Dashboard now supports Markdown output for README/status pages and an interactive `--watch` refresh mode while preserving JSON automation output.
-
-- Shell_Tools dashboard now supports `--dashboard` text output and `--dashboard --format json` for monitoring integrations, with health score, load, memory, root disk, kernel, and module count.
-
-- Expanded Shell_Tools to 23 modules with a dashboard, performance benchmark, router diagnostics, Shell security scan, self-heal recommendations, and SSH read-only inspection. New modules support preview or read-only operation and emoji-rich terminal output.
-
-- Kernel optimization adds a read-only `--status` inspection and scene-specific strategy details to `--plan`, so current capability and persisted configuration can be reviewed before mutation.
-- Kernel optimization now recommends a scene from hardware, provider, virtualization, memory, and routing signals while retaining manual selection; failed or degraded runs show actionable reasons and recovery paths before exit.
+# 📝 Changelog
 
 All notable changes to this project are documented in this file.
 
-## Unreleased
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) once releases are tagged. 🏷️
+
+## 🚧 [Unreleased]
+
+### ✨ Added
+
+- Router diagnostics now classify risk and emit recommendations; remote inspection now supports per-host JSON records including connection failures.
+- Self-heal diagnostics now report severity, failed systemd service count, recommendations, and a JSON contract; server benchmarks now include a score and elapsed time.
+- Dashboard now supports Markdown output for README/status pages and an interactive `--watch` refresh mode while preserving JSON automation output.
+- Shell_Tools dashboard now supports `--dashboard` text output and `--dashboard --format json` for monitoring integrations, with health score, load, memory, root disk, kernel, and module count.
+- Expanded Shell_Tools to 23 modules with a dashboard, performance benchmark, router diagnostics, Shell security scan, self-heal recommendations, and SSH read-only inspection. New modules support preview or read-only operation and emoji-rich terminal output.
+- Kernel optimization adds a read-only `--status` inspection and scene-specific strategy details to `--plan`, so current capability and persisted configuration can be reviewed before mutation.
+- Kernel optimization now recommends a scene from hardware, provider, virtualization, memory, and routing signals while retaining manual selection; failed or degraded runs show actionable reasons and recovery paths before exit.
 
 - Added configurable health thresholds, opt-in remote TLS inspection, Nginx time windows/buckets, and custom HTTPS DoH endpoints with bounded concurrency.
 - Expanded Bats coverage for safe validation paths.
@@ -32,7 +32,8 @@ All notable changes to this project are documented in this file.
 - Kernel optimization records persistent-file state and restores persistent files on failed transactions; runtime recovery remains compensating rather than atomic.
 - Notification webhooks require HTTPS and curl redirects are restricted to HTTPS.
 
-## 2026-07-11
+## 📅 2026-07-11
+
 
 - Hardened download, validation, rollback, backup, and diagnostic behavior across the toolset.
 - Added the repository self-check workflow and userscript smoke tests.

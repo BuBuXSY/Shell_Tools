@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="640" viewBox="0 0 1280 640" role="img" aria-label="Shell_Tools social preview">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0d1117"/>
+      <stop offset="1" stop-color="#12261c"/>
+    </linearGradient>
+  </defs>
+  <rect width="1280" height="640" fill="url(#bg)"/>
+  <text x="80" y="150" font-size="84" font-family="ui-sans-serif,system-ui,'PingFang SC','Microsoft YaHei',sans-serif" font-weight="700" fill="#e6edf3">🛡️ Shell_Tools</text>
+  <text x="80" y="235" font-size="42" font-family="ui-sans-serif,system-ui,'PingFang SC','Microsoft YaHei',sans-serif" fill="#3fb950">安全 · 可审计 · 可回滚的运维工具箱</text>
+  <text x="80" y="305" font-size="32" font-family="ui-sans-serif,system-ui,'PingFang SC','Microsoft YaHei',sans-serif" fill="#8b949e">24 个独立 Shell 脚本 · Linux / OpenWrt / macOS</text>
+  <g font-size="34" font-family="ui-monospace,Menlo,Consolas,monospace">
+    <text x="80" y="405" fill="#e6edf3">⭐ kernel_optimization.sh — --plan 预览 + 事务回滚</text>
+    <text x="80" y="465" fill="#e6edf3">🔐 Auto_Upgrade_Nginx.sh — 官方验签 + 失败回滚</text>
+    <text x="80" y="525" fill="#e6edf3">🚇 FRP · 🔒 SSL 证书 · 🩺 巡检 · 🧠 DNS · 📊 日志</text>
+  </g>
+  <text x="80" y="595" font-size="28" font-family="ui-monospace,Menlo,Consolas,monospace" fill="#d29922">🚫 不推荐 curl | bash —— 先看后跑 👀</text>
+</svg>
