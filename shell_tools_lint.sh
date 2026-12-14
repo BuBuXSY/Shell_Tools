@@ -99,6 +99,7 @@ validate_args() {
 fail() {
     FAILED=$((FAILED + 1))
     log_error "$1"
+    [[ -n "${GITHUB_ACTIONS:-}" ]] && printf '::error::%s\n' "$1"
 }
 
 check_shell_syntax() {
@@ -221,7 +222,7 @@ check_shell_behavior() {
         return 0
     fi
 
-    if bats "${test_files[@]}"; then
+    if bats --print-output-on-failure "${test_files[@]}"; then
         log_ok "Shell 行为测试通过"
     else
         fail "Shell 行为测试失败"
