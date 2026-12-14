@@ -201,7 +201,7 @@ collect_cert_files() {
             else
                 dedupe_key="path:$cert_file"
             fi
-            if ! printf '%s\n' "$seen_keys" | grep -Fxq -- "$dedupe_key"; then
+            if ! grep -Fxq -- "$dedupe_key" <<< "$seen_keys"; then
                 CERT_FILES+=("$cert_file")
                 seen_keys+="${dedupe_key}"$'\n'
             fi
