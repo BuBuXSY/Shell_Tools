@@ -1,43 +1,115 @@
-# 🚀 Shell_Tools 脚本工具箱
+# 🛡️ Shell_Tools — 安全、可审计、可回滚的运维工具箱
 
-> 🎯 集中管理 Linux、macOS、OpenWrt 运维、网络诊断、Nginx、SSL、FRP、GeoIP 与浏览器字体工具。
+> **一句话定位**：为 Linux / OpenWrt / macOS 准备的 24 个独立 Shell 运维脚本。旗舰是带 `--plan` 预览与事务回滚的内核调优 `kernel_optimization.sh`（BBR / sysctl 不再无脑覆盖），和验官方签名、失败自动回滚的 Nginx 源码编译升级 `Auto_Upgrade_Nginx.sh`；其余覆盖 FRP、SSL 证书、巡检、DNS 与日志分析。
 
 [![Shell Tools Lint](https://github.com/BuBuXSY/Shell_Tools/actions/workflows/shell-tools-lint.yml/badge.svg)](https://github.com/BuBuXSY/Shell_Tools/actions/workflows/shell-tools-lint.yml)
-[![Tools](https://img.shields.io/badge/工具数量-20-blue.svg)](README.md)
+[![Tools](https://img.shields.io/badge/工具数量-24-blue.svg)](README.md)
 [![Platform](https://img.shields.io/badge/平台-Linux%20%7C%20macOS%20%7C%20OpenWrt-green.svg)](README.md)
 [![License](https://img.shields.io/badge/许可证-MIT-orange.svg)](LICENSE)
 [![Security Policy](https://img.shields.io/badge/security-policy-brightgreen.svg)](SECURITY.md)
 
-## 🎪 工具总览
+<p align="center">
+  <img src="assets/demo-terminal.svg" alt="Shell_Tools 终端演示：工具台仪表盘与 --plan 预览" width="100%" />
+</p>
 
-| 🔧 文件 | 🎯 用途 | ⚠️ 运行特性 |
+## ⚡ 一键试用（先看后跑）
+
+每个脚本都能独立下载运行，不必 clone 整个仓库。本项目**不推荐 `curl | bash`**——先下载、看一遍、再执行：
+
+```bash
+# 旗舰：内核调优，先预览计划，不写系统
+curl -O https://raw.githubusercontent.com/BuBuXSY/Shell_Tools/main/kernel_optimization.sh
+less kernel_optimization.sh
+bash kernel_optimization.sh --scene vps --plan
+
+# 只读巡检，零副作用
+curl -O https://raw.githubusercontent.com/BuBuXSY/Shell_Tools/main/system_health_snapshot.sh
+bash system_health_snapshot.sh --format json
+```
+
+或整仓使用交互式工具台：
+
+```bash
+git clone https://github.com/BuBuXSY/Shell_Tools.git
+cd Shell_Tools && chmod +x ./*.sh
+./shell_tools.sh --dashboard
+```
+
+## 🏆 三大亮点
+
+| 亮点 | 怎么做到的 |
+| --- | --- |
+| 🔐 **签名 / 哈希校验** | Nginx 源码验官方签名 + 固定指纹；acme.sh、OpenSSL、PCRE2、zlib 钉版本 + 固定 SHA-256；FRP 下载查官方 checksum 并防 tar 路径穿越。全仓零 `curl \| bash` |
+| ↩️ **事务回滚** | 下载进独立临时目录、暂存后原子替换；Nginx / FRP 启动失败恢复升级前二进制；内核调优生成备份与运行时恢复脚本 |
+| 👀 **dry-run / `--plan` 预览** | 写入类脚本先给计划再执行：`kernel_optimization.sh --plan`、`Auto_Upgrade_Nginx.sh --plan`、`cleanup_junk.sh` 默认只预览不删文件 |
+
+## 🎪 工具总览（24 个 Shell 脚本 + 2 个附赠文件）
+
+<details>
+<summary>🧰 工具台与自检（4）</summary>
+
+| 文件 | 用途 | 运行特性 |
 | --- | --- | --- |
-| `shell_tools.sh` | 🧰 统一交互式工具台 | 23 个 Shell 工具分类、健康仪表盘、参数预览、修改确认 |
-| `server_benchmark.sh` | 🚀 性能基准测试 | 只读；text / JSON |
-| `router_diagnostics.sh` | 🛜 软路由诊断 | 只读；转发、conntrack、路由和 MTU |
-| `shell_security_scan.sh` | 🛡️ Shell 安全扫描 | 只读；危险模式提示 |
-| `system_self_heal.sh` | 🩹 故障自愈助手 | 只读诊断；生成修复建议 |
-| `remote_inspection.sh` | 🌐 远程巡检中心 | SSH 只读巡检；支持预览 |
-| `Auto_Upgrade_Nginx.sh` | 🌐 源码编译安装 / 升级 Nginx | root；官方验签；失败事务回滚 |
-| `collect_repeat_dns.sh` | 🧠 分析 mosdns 重复查询域名 | 纯文本配置；原子更新规则；单实例锁；不清空源日志 |
-| `disk_usage_analyzer.sh` | 💽 磁盘空间占用分析 | 只读；支持多目录 |
-| `enhanced-doh-test.sh` | 🧪 测试 DoH 节点延迟和能力 | 表格 / JSON / CSV |
-| `install_cert.sh` | 🔐 申请、续期、部署 SSL 证书 | root；固定校验 acme.sh 来源 |
-| `kernel_optimization.sh` | ⚙️ Linux 内核与网络参数优化 | root；多种服务器场景 |
-| `nginx_access_analyzer.sh` | 📊 Nginx 访问日志分析 | 只读；可推送企业微信 |
-| `search_ip.sh` | 🔍 分析 Nginx 高频 DNS 访问 IP | IP 缓存；可推送企业微信 |
-| `server_security_audit.sh` | 🛡️ 服务器安全巡检 | 只读；支持严格退出码 |
-| `server_status_report.sh` | 📊 服务器状态报告 | 支持 `--dry-run` |
-| `shell_tools_lint.sh` | 🧪 仓库脚本自检 | ShellCheck + userscript 冒烟测试 |
-| `ssl_cert_monitor.sh` | 🔐 SSL 证书有效期巡检 | GNU / BSD 日期兼容 |
-| `system_config_backup.sh` | 💾 系统关键配置备份 | 权限 `600`；SHA-256 校验 |
-| `system_health_snapshot.sh` | 🩺 系统健康快照 | 只读；text / JSON；可选严格模式 |
-| `platform_check.sh` | 🧭 平台适配检查 | 识别 Linux / macOS / OpenWrt、包管理器与服务管理器 |
-| `cleanup_junk.sh` | 🧹 垃圾缓存清理 | 默认预览；按天数/大小清理；交互写入或移除 cron |
-| `update_Country.sh` | 🌏 更新 GeoIP Country.mmdb | 条件下载；原子替换 |
-| `update_frp.sh` | 🚇 安装、更新、卸载 FRP | OpenWrt / Linux；首装不启动 |
-| `Mactype助手增强版 (Edge优化)-1.0.0.user.js` | ✨ Edge 字体渲染增强 | Tampermonkey / Violentmonkey |
-| `VPS_nginx_CDN_伪装网址.conf` | 🧱 HTTPS 伪装与反向代理模板 | 使用前替换域名、证书和端口 |
+| `shell_tools.sh` | 统一交互式工具台 | 24 个 Shell 工具分类、健康仪表盘、参数预览、修改确认 |
+| `shell_tools_lint.sh` | 仓库脚本自检 | ShellCheck + userscript 冒烟测试 |
+| `platform_check.sh` | 平台适配检查 | 识别 Linux / macOS / OpenWrt、包管理器与服务管理器 |
+| `shell_security_scan.sh` | Shell 安全扫描 | 只读；危险模式提示 |
+
+</details>
+
+<details>
+<summary>🔧 写入类运维（root，6）</summary>
+
+| 文件 | 用途 | 运行特性 |
+| --- | --- | --- |
+| `kernel_optimization.sh` | ⭐ Linux 内核与网络参数优化 | root；多种服务器场景；`--plan` 预览、备份与恢复脚本 |
+| `Auto_Upgrade_Nginx.sh` | ⭐ 源码编译安装 / 升级 Nginx | root；官方验签；失败事务回滚 |
+| `install_cert.sh` | 申请、续期、部署 SSL 证书 | root；固定校验 acme.sh 来源 |
+| `update_frp.sh` | 安装、更新、卸载 FRP | OpenWrt / Linux；首装不启动 |
+| `update_Country.sh` | 更新 GeoIP Country.mmdb | 条件下载；原子替换 |
+| `cleanup_junk.sh` | 垃圾缓存清理 | 默认预览；按天数/大小清理；交互写入或移除 cron |
+
+</details>
+
+<details>
+<summary>🩺 只读巡检与诊断（8）</summary>
+
+| 文件 | 用途 | 运行特性 |
+| --- | --- | --- |
+| `server_security_audit.sh` | 服务器安全巡检 | 只读；支持严格退出码 |
+| `system_health_snapshot.sh` | 系统健康快照 | 只读；text / JSON；可选严格模式 |
+| `system_self_heal.sh` | 故障自愈助手 | 只读诊断；生成修复建议 |
+| `router_diagnostics.sh` | 软路由诊断 | 只读；转发、conntrack、路由和 MTU |
+| `remote_inspection.sh` | 远程巡检中心 | SSH 只读巡检；支持预览 |
+| `server_benchmark.sh` | 性能基准测试 | 只读；text / JSON |
+| `disk_usage_analyzer.sh` | 磁盘空间占用分析 | 只读；支持多目录 |
+| `ssl_cert_monitor.sh` | SSL 证书有效期巡检 | GNU / BSD 日期兼容 |
+
+</details>
+
+<details>
+<summary>🌐 网络 / DNS / 日志（5）+ 💾 备份（1）</summary>
+
+| 文件 | 用途 | 运行特性 |
+| --- | --- | --- |
+| `collect_repeat_dns.sh` | 分析 mosdns 重复查询域名 | 纯文本配置；原子更新规则；单实例锁；不清空源日志 |
+| `enhanced-doh-test.sh` | 测试 DoH 节点延迟和能力 | 表格 / JSON / CSV |
+| `nginx_access_analyzer.sh` | Nginx 访问日志分析 | 只读；可推送企业微信 |
+| `search_ip.sh` | 分析 Nginx 高频 DNS 访问 IP | IP 缓存；可推送企业微信 |
+| `server_status_report.sh` | 服务器状态报告 | 支持 `--dry-run` |
+| `system_config_backup.sh` | 系统关键配置备份 | 权限 `600`；SHA-256 校验 |
+
+</details>
+
+<details>
+<summary>🧩 附赠（非 Shell，2）</summary>
+
+| 文件 | 用途 | 运行特性 |
+| --- | --- | --- |
+| `Mactype助手增强版 (Edge优化)-1.0.0.user.js` | Edge 字体渲染增强 | Tampermonkey / Violentmonkey |
+| `VPS_nginx_CDN_伪装网址.conf` | HTTPS 伪装与反向代理模板 | 使用前替换域名、证书和端口 |
+
+</details>
 
 ## ⚡ 快速开始
 
@@ -71,7 +143,7 @@ README 中的状态表可以随当前主机刷新，不需要手工改数字：
 | 💾 可用内存 | 1024 MB |
 | 💽 根分区 | 42% |
 | 🐧 内核 | `6.x` |
-| 🧰 工具模块 | 23 |
+| 🧰 工具模块 | 24 |
 
 > 💡 示例数值仅用于展示格式；执行命令即可获得当前机器的实时数据。
 
