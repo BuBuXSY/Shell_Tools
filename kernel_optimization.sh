@@ -386,9 +386,9 @@ preflight_check() {
 detect_cloud() {
     local product=""
     product=$(cat /sys/devices/virtual/dmi/id/product_name 2>/dev/null || echo "")
-    if echo "$product" | grep -qi "amazon\|ec2";          then CLOUD="AWS"
-    elif echo "$product" | grep -qi "google";             then CLOUD="GCP"
-    elif echo "$product" | grep -qi "microsoft\|azure";   then CLOUD="Azure"
+    if grep -qi "amazon\|ec2" <<< "$product";          then CLOUD="AWS"
+    elif grep -qi "google" <<< "$product";             then CLOUD="GCP"
+    elif grep -qi "microsoft\|azure" <<< "$product";   then CLOUD="Azure"
     elif [[ -f /sys/hypervisor/type ]];                   then CLOUD="Virtualized"
     elif command -v systemd-detect-virt >/dev/null 2>&1 \
          && systemd-detect-virt -q 2>/dev/null;           then CLOUD="Virtualized"
