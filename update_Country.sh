@@ -78,7 +78,7 @@ is_valid_mmdb() {
     [[ -f "$file" ]] || return 1
     size=$(wc -c < "$file" 2>/dev/null || echo 0)
     [[ "$size" -ge 102400 ]] || return 1
-    tail -c 131072 "$file" 2>/dev/null | grep -aFq 'MaxMind.com'
+    grep -aFq 'MaxMind.com' < <(tail -c 131072 "$file" 2>/dev/null)
 }
 
 recorded_sha256() {
@@ -162,7 +162,7 @@ send_wechat_message() {
     echo -e "\n📤 正在推送内容到企业微信..."
     if response=$(curl -fsS --connect-timeout 8 --max-time 15 -X POST \
         "$wechat_webhook_url" -H 'Content-Type: application/json' -d "$json") \
-        && echo "$response" | grep -Eq '"errcode"[[:space:]]*:[[:space:]]*0'; then
+        && grep -Eq '"errcode"[[:space:]]*:[[:space:]]*0' <<< "$response"; then
         echo -e "${GREEN}✅ 企业微信推送成功。${RESET}"
     else
         echo -e "${YELLOW}⚠️  企业微信推送失败，继续执行主流程。${RESET}"
