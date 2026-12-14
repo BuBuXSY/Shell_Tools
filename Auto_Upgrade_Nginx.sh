@@ -304,8 +304,6 @@ prune_stale_build_dirs() {
     local root="${1:-/var/tmp}"
     local keep_days="${NGINX_BUILD_KEEP_DAYS:-2}"
     local d n=0 freed=0
-    local before_kb
-    before_kb=$(df -Pk "$root" 2>/dev/null | awk 'NR==2{print $4}')
     while IFS= read -r d; do
         [[ -z "$d" ]] && continue
         freed=$((freed + $(du -sk "$d" 2>/dev/null | awk '{print $1}')))
@@ -880,7 +878,7 @@ resolve_tag_commit() {
 
 # 有版本标签的模块选最新正式标签；按提交发布的模块跟踪默认分支。
 download_latest_module() {
-    local repo=$1 name=$2 mode=$3 refs tag commit url="https://github.com/$1.git"
+    local name=$2 mode=$3 refs tag commit url="https://github.com/$1.git"
     local -a git_args=()
     [[ -n "$NETWORK_PROXY" ]] && git_args=(-c "http.proxy=$NETWORK_PROXY")
     if [[ "$mode" == head ]]; then
@@ -1132,7 +1130,7 @@ detect_cpu_flags() {
     local mode="${NGINX_MARCH:-auto}"
     case "$mode" in
         native)
-            print_msg WARN "NGINX_MARCH=native：产物将绑定当前 CPU 型号，仅适合“只在本机跑”" >&2
+            print_msg WARN "NGINX_MARCH=native：产物将绑定当前 CPU 型号，仅适合「只在本机跑」" >&2
             echo "-march=native -mtune=native"
             return 0
             ;;
@@ -1157,6 +1155,7 @@ detect_cpu_flags() {
             } END { for (flag in seen) if (seen[flag] == cores) printf "%s ", flag }' /proc/cpuinfo)
             local v2="cx16 lahf_lm popcnt pni ssse3 sse4_1 sse4_2"
             local v3="$v2 avx avx2 bmi1 bmi2 f16c fma abm movbe xsave"
+            # shellcheck disable=SC2034 # v2/v3/v4 经 ${!requirements} 间接引用
             local v4="$v3 avx512f avx512bw avx512cd avx512dq avx512vl"
             for level in 4 3 2; do
                 local requirements="v$level"
