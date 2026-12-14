@@ -580,7 +580,7 @@ create_nginx_user() {
         print_msg SUCCESS "已创建系统用户: $NGINX_USER 👤"
     else
         print_msg INFO "nginx 用户已存在，跳过创建"
-        if ! id -nG "$NGINX_USER" | tr ' ' '\n' | grep -Fxq "$NGINX_GROUP"; then
+        if ! grep -Fxq "$NGINX_GROUP" < <(id -nG "$NGINX_USER" | tr ' ' '\n'); then
             usermod -a -G "$NGINX_GROUP" "$NGINX_USER" \
                 || { print_msg ERROR "无法将 $NGINX_USER 加入 $NGINX_GROUP 组"; exit 1; }
         fi
