@@ -1,0 +1,122 @@
+# 🛡️ Shell_Tools — Safe, Auditable, Rollback-Friendly Ops Toolbox
+
+> 🎯 **In one line**: 24 standalone Shell scripts for Linux / OpenWrt / macOS ops. Flagships: `kernel_optimization.sh` (BBR / sysctl tuning with `--plan` preview and transactional rollback — no more blind overwrites 🚫) and `Auto_Upgrade_Nginx.sh` (Nginx source builds with official signature verification 🔐 and automatic rollback on failure ↩️). Plus FRP 🚇, SSL certificates 🔒, health checks 🩺, DNS 🧠 and log analysis 📊.
+
+[![Shell Tools Lint](https://github.com/BuBuXSY/Shell_Tools/actions/workflows/shell-tools-lint.yml/badge.svg)](https://github.com/BuBuXSY/Shell_Tools/actions/workflows/shell-tools-lint.yml)
+[![Tools](https://img.shields.io/badge/tools-24-blue.svg)](README.en.md)
+[![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20OpenWrt-green.svg)](README.en.md)
+[![License](https://img.shields.io/badge/license-MIT-orange.svg)](LICENSE)
+
+<p align="center">
+  <img src="assets/demo-terminal.svg" alt="Shell_Tools terminal demo: dashboard and --plan preview" width="100%" />
+</p>
+
+🌐 [中文说明](README.md)
+
+## ⚡ Try it in one minute (read first, run second 👀)
+
+Every script runs standalone — no need to clone the whole repo. We **do not recommend `curl | bash`** 🙅 — download, read, then run:
+
+```bash
+# ⭐ Flagship: kernel tuning — preview the plan first, writes nothing
+curl -O https://raw.githubusercontent.com/BuBuXSY/Shell_Tools/main/kernel_optimization.sh
+less kernel_optimization.sh
+bash kernel_optimization.sh --scene vps --plan
+
+# 🩺 Read-only health snapshot, zero side effects
+curl -O https://raw.githubusercontent.com/BuBuXSY/Shell_Tools/main/system_health_snapshot.sh
+bash system_health_snapshot.sh --format json
+```
+
+Or grab everything and use the interactive toolbox 🧰:
+
+```bash
+git clone https://github.com/BuBuXSY/Shell_Tools.git
+cd Shell_Tools && chmod +x ./*.sh
+./shell_tools.sh --dashboard
+```
+
+## 🏆 Why this toolbox?
+
+| ✨ Highlight | 🔧 How it works |
+| --- | --- |
+| 🔐 **Signature / hash verification** | Nginx sources verified against the official signature + pinned fingerprint; acme.sh, OpenSSL, PCRE2, zlib pinned by version + SHA-256; FRP downloads checked against official checksums with tar path-traversal protection. Zero `curl \| bash` in the whole repo 🚫 |
+| ↩️ **Transactional rollback** | Downloads land in isolated temp dirs, staged then atomically swapped; failed Nginx / FRP starts restore the previous binary; kernel tuning writes backups + a runtime recovery script 💾 |
+| 👀 **Dry-run / `--plan` preview** | Write-capable scripts show the plan before touching your system: `kernel_optimization.sh --plan`, `Auto_Upgrade_Nginx.sh --plan`, `cleanup_junk.sh` previews by default 🧹 |
+
+## 🎪 Tool catalog (24 Shell scripts + 2 extras)
+
+<details>
+<summary>🧰 Toolbox & self-check (4)</summary>
+
+| 🔧 File | 🎯 Purpose | ⚠️ Notes |
+| --- | --- | --- |
+| `shell_tools.sh` | 🧰 Interactive toolbox | Categories, health dashboard, parameter preview, change confirmation |
+| `shell_tools_lint.sh` | 🧪 Repository self-check | ShellCheck + userscript smoke test |
+| `platform_check.sh` | 🧭 Platform detection | Linux / macOS / OpenWrt, package & service managers |
+| `shell_security_scan.sh` | 🛡️ Shell security scan | Read-only; dangerous pattern hints |
+
+</details>
+
+<details>
+<summary>🔧 Write-capable ops (root, 6)</summary>
+
+| 🔧 File | 🎯 Purpose | ⚠️ Notes |
+| --- | --- | --- |
+| `kernel_optimization.sh` | ⭐ Linux kernel & network tuning | root; server scenes; `--plan` preview, backup & recovery |
+| `Auto_Upgrade_Nginx.sh` | ⭐ Build / upgrade Nginx from source | root; official signature check; transactional rollback |
+| `install_cert.sh` | 🔐 Issue, renew & deploy SSL certs | root; pinned & verified acme.sh |
+| `update_frp.sh` | 🚇 Install, update, uninstall FRP | OpenWrt / Linux; first install does not auto-start |
+| `update_Country.sh` | 🌏 Update GeoIP Country.mmdb | Conditional download; atomic swap |
+| `cleanup_junk.sh` | 🧹 Junk & cache cleanup | Preview by default; age/size based |
+
+</details>
+
+<details>
+<summary>🩺 Read-only inspection & diagnostics (8)</summary>
+
+| 🔧 File | 🎯 Purpose | ⚠️ Notes |
+| --- | --- | --- |
+| `server_security_audit.sh` | 🛡️ Server security audit | Read-only; strict exit codes |
+| `system_health_snapshot.sh` | 🩺 System health snapshot | Read-only; text / JSON; strict mode |
+| `system_self_heal.sh` | 🩹 Self-heal assistant | Read-only diagnosis; fix suggestions |
+| `router_diagnostics.sh` | 🛜 Router diagnostics | Read-only; forwarding, conntrack, routes, MTU |
+| `remote_inspection.sh` | 🌐 Remote inspection hub | SSH read-only checks; preview support |
+| `server_benchmark.sh` | 🚀 Performance benchmark | Read-only; text / JSON |
+| `disk_usage_analyzer.sh` | 💽 Disk usage analysis | Read-only; multi-directory |
+| `ssl_cert_monitor.sh` | 🔐 SSL expiry monitor | GNU / BSD date compatible |
+
+</details>
+
+<details>
+<summary>🌐 Network / DNS / logs (5) + 💾 backup (1)</summary>
+
+| 🔧 File | 🎯 Purpose | ⚠️ Notes |
+| --- | --- | --- |
+| `collect_repeat_dns.sh` | 🧠 Analyze repeated mosdns queries | Plain-text config; atomic rule updates; single-instance lock |
+| `enhanced-doh-test.sh` | 🧪 DoH endpoint latency & capability test | Table / JSON / CSV |
+| `nginx_access_analyzer.sh` | 📊 Nginx access log analysis | Read-only; WeCom webhook push |
+| `search_ip.sh` | 🔍 High-frequency DNS client IPs in Nginx logs | IP cache; WeCom webhook push |
+| `server_status_report.sh` | 📊 Server status report | `--dry-run` support |
+| `system_config_backup.sh` | 💾 Critical config backup | Mode `600`; SHA-256 verified |
+
+</details>
+
+<details>
+<summary>🧩 Extras (non-Shell, 2)</summary>
+
+| 🔧 File | 🎯 Purpose | ⚠️ Notes |
+| --- | --- | --- |
+| `Mactype助手增强版 (Edge优化)-1.0.0.user.js` | ✨ Edge font rendering enhancer | Tampermonkey / Violentmonkey |
+| `VPS_nginx_CDN_伪装网址.conf` | 🧱 HTTPS camouflage & reverse-proxy template | Replace domain, cert and ports before use |
+
+</details>
+
+## 📚 More
+
+- 📖 Full documentation (Chinese): [README.md](README.md)
+- 📝 Changelog: [CHANGELOG.md](CHANGELOG.md)
+- 🛡️ Security policy: [SECURITY.md](SECURITY.md)
+- 🤝 Contributing: [CONTRIBUTING.md](CONTRIBUTING.md)
+
+> 💡 Output contract: JSON/CSV goes to stdout only, status to stderr; `NO_COLOR` is honored; exit codes are `0` ok / `1` findings / `2` usage error — built for automation 🤖.

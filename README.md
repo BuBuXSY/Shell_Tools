@@ -8,6 +8,8 @@
 [![License](https://img.shields.io/badge/许可证-MIT-orange.svg)](LICENSE)
 [![Security Policy](https://img.shields.io/badge/security-policy-brightgreen.svg)](SECURITY.md)
 
+🌐 [English README](README.en.md) · 🖼️ 社交预览图见 `assets/social-preview.svg`（仓库 Settings → Social preview 上传同名 PNG 即可）
+
 <p align="center">
   <img src="assets/demo-terminal.svg" alt="Shell_Tools 终端演示：工具台仪表盘与 --plan 预览" width="100%" />
 </p>
