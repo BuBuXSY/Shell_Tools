@@ -73,7 +73,7 @@ cd ShellBento
 ./shell_tools.sh --optimize --sqm wan --download-kbps 90000 --upload-kbps 9000
 ```
 
-确认单项操作后才追加 `--apply`，在终端输入 `APPLY`。OpenWrt 调整前保留局域网或控制台访问；同一台有线设备对比满载延迟与吞吐。要撤销，先运行 `./shell_tools.sh --optimize --restore <输出的备份目录>` 预览，再追加 `--apply`。已被其他软件改过的值不会强行覆盖。
+确认单项操作后才追加 `--apply`，在终端输入 `APPLY`。OpenWrt 预览会检查未提交的 SQM 配置、流量卸载和实时队列；条件不满足会说明原因，不写入设置。调整前保留局域网或控制台访问；同一台有线设备对比满载延迟与吞吐。要撤销，先运行 `./shell_tools.sh --optimize --restore <输出的备份目录>` 预览，再追加 `--apply`。已被其他软件改过的值不会强行覆盖。
 
 ```powershell
 .\optimize_windows.ps1                    # 读取基线

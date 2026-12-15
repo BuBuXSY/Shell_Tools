@@ -113,3 +113,40 @@ setup() {
     [ "$status" -eq 0 ]
     [[ "$output" == *"已撤销此项优化"* ]]
 }
+
+@test "OpenWrt SQM preview exposes blockers and never attempts to write" {
+    run bash -c '
+        source "$1"
+        source "$2"
+        load_sqm_fixture "$3"
+        opt_confirm() { echo unexpected-confirm; return 1; }
+        opt_sqm_restart() { echo unexpected-restart; return 1; }
+        preview() { optimize_main openwrt --sqm wan --download-kbps 22000 --upload-kbps 7000; }
+        preview || exit 10
+        for blocker in pending hw-offload no-live-qdisc; do
+            touch "$3/$blocker"
+            if preview; then exit 11; fi
+            rm -f "$3/$blocker"
+        done
+        [[ "$(opt_sqm_get wan.download)" == 10000 ]] && [[ ! -d "$3/backups" ]]
+    ' bash "$REPO_ROOT/lib/adaptive_optimize.sh" "$BATS_TEST_DIRNAME/fixtures/sqm_adaptive.sh" "$FIXTURE"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"sqm.wan"* && "$output" == *"当前具备 SQM 调整条件"* ]]
+    [[ "$output" == *"未提交的变更"* && "$output" == *"检测到流量卸载"* && "$output" == *"未发现预期的 SQM 根队列"* ]]
+    [[ "$output" != *"unexpected-"* ]]
+}
+
+@test "OpenWrt SQM restore refuses to overwrite a newer configuration" {
+    run bash -c '
+        source "$1"
+        source "$2"
+        load_sqm_fixture "$3"
+        opt_sqm_apply wan 22000 7000 || exit 10
+        backups=("$OPT_STATE"/sqm.*)
+        printf "download=24000\nupload=7000\n" > "$OPT_CONFIG"
+        if opt_sqm_restore "${backups[0]}"; then exit 11; fi
+        [[ "$(opt_sqm_get wan.download)" == 24000 && ! -e "$OPT_STATE/sqm.lock" ]]
+    ' bash "$REPO_ROOT/lib/adaptive_optimize.sh" "$BATS_TEST_DIRNAME/fixtures/sqm_adaptive.sh" "$FIXTURE"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"拒绝覆盖"* ]]
+}

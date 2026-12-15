@@ -45,3 +45,26 @@ jobs:
 
       - name: 🔎 Check diff whitespace
         run: git diff --check
+
+  windows-optimizer:
+    name: 🪟 Windows optimizer preview and rollback fixture
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - name: 📥 Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: 🔍 Read real hardware and verify preview does not change the power plan
+        shell: pwsh
+        run: |
+          $before = & powercfg.exe /getactivescheme
+          if ($LASTEXITCODE -ne 0) { throw 'Could not read the initial power scheme.' }
+          .\optimize_windows.ps1
+          $after = & powercfg.exe /getactivescheme
+          if ($LASTEXITCODE -ne 0 -or ($before -join ' ') -ne ($after -join ' ')) {
+            throw 'The active power scheme could not be verified unchanged.'
+          }
+
+      - name: 🧪 Exercise simulated apply and guarded rollback
+        shell: pwsh
+        run: .\tests\adaptive_windows_smoke.ps1

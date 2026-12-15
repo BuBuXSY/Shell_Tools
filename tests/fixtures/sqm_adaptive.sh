@@ -19,7 +19,13 @@ opt_sqm_restart() {
     return 0
 }
 
-tc() { printf 'qdisc cake 8001: root refcnt 2\n'; }
+tc() {
+    if [[ -e "$OPT_FIXTURE_DIR/no-live-qdisc" ]]; then
+        printf 'qdisc noqueue 0: root refcnt 2\n'
+    else
+        printf 'qdisc cake 8001: root refcnt 2\n'
+    fi
+}
 
 uci() {
     local f=$OPT_CONFIG kv key val tmp
@@ -42,7 +48,9 @@ uci() {
             if [[ -e "$OPT_FIXTURE_DIR/hw-offload" ]]; then echo 1; else echo 0; fi ;;
         get:firewall.*.flow_offloading) echo 0 ;;
         show:sqm) printf "sqm.wan=queue\nsqm.wan.enabled='1'\n" ;;
-        changes:sqm|commit:sqm) return 0 ;;
+        changes:sqm)
+            if [[ -e "$OPT_FIXTURE_DIR/pending" ]]; then echo "sqm.wan.download='1234'"; fi ;;
+        commit:sqm) return 0 ;;
         set:sqm.wan.*)
             kv=${2#sqm.wan.}; key=${kv%%=*}; val=${kv#*=}
             [[ "$key" == download || "$key" == upload ]] || return 1

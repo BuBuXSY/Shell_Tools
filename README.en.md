@@ -74,7 +74,7 @@ Press `o` or run `./shell_tools.sh --optimize`. It reads local CPU, memory, stor
 - 🍎 **macOS:** enable the current user's Finder path bar as a reversible usability preference, not a performance claim.
 - 🪟 **Windows:** `.\optimize_windows.ps1` inspects the device and available power plans. `-Balanced -Apply` switches only to an existing Balanced plan after confirmation, saving the previous plan. No services, updates, startup entries, or apps are disabled.
 
-For Bash, add `--apply` to a single selected action and enter `APPLY`. Use `--optimize --restore <backup-directory>` to preview undo; add `--apply` to confirm. The Windows undo command is `.\optimize_windows.ps1 -Restore <backup-file> -Apply`. Restore refuses settings that changed after the backup. For router changes, stay connected over LAN or console and compare loaded latency and throughput before/after.
+For Bash, add `--apply` to a single selected action and enter `APPLY`. Use `--optimize --restore <backup-directory>` to preview undo; add `--apply` to confirm. The Windows undo command is `.\optimize_windows.ps1 -Restore <backup-file> -Apply`. Restore refuses settings that changed after the backup. OpenWrt previews check for pending SQM changes, flow offload, and a live queue; blocked previews explain why without writing anything. For router changes, stay connected over LAN or console and compare loaded latency and throughput before/after.
 
 ### 🖥️ Optional terminal setup
 

@@ -7,7 +7,7 @@ OPT_STATE=''
 OPT_SQM_INIT=/etc/init.d/sqm
 OPT_PROFILE_STATE=''
 
-opt_err() { printf '⚠️  %s\n' "$*" >&2; }
+opt_err() { printf '%s\n' "⚠️  $*" >&2; }
 opt_has() { command -v "$1" >/dev/null 2>&1; }
 opt_root() { [[ "$EUID" -eq 0 ]]; }
 opt_is_openwrt() {
@@ -46,6 +46,8 @@ opt_confirm() {
 
 opt_baseline() {
     local platform=$1 cpu='' ram='' disk='' battery='' virt='' wan='' sw='' hw='' out=''
+    # Keep substitution syntax ASCII even when the translated fallback is UTF-8.
+    local unknown='未知' offload_unknown='未显式配置/未知' no_recommendation='无可靠建议'
     printf '🧭 ShellBento · 自适应优化 | 平台：%s\n' "$platform"
     case "$platform" in
         macos)
@@ -61,13 +63,13 @@ opt_baseline() {
             ram=$(awk '/^MemTotal:/ {printf "%.1f", $2 / 1048576}' /proc/meminfo 2>/dev/null || true)
             ;;
         windows|unknown)
-            printf '🪟 Windows 原生用 PowerShell 运行 optimize_windows.ps1；未知系统不自动调优。\n'
+            printf '%s\n' '🪟 Windows 原生用 PowerShell 运行 optimize_windows.ps1；未知系统不自动调优。'
             return 0 ;;
     esac
     disk=$(LC_ALL=C df -P / 2>/dev/null | awk 'END {print $5}' || true)
-    printf '🧠 逻辑 CPU：%s · 💾 内存：%s GiB · 💽 根目录已用：%s\n' "${cpu:-未知}" "${ram:-未知}" "${disk:-未知}"
+    printf '🧠 逻辑 CPU：%s · 💾 内存：%s GiB · 💽 根目录已用：%s\n' "${cpu:-$unknown}" "${ram:-$unknown}" "${disk:-$unknown}"
     if [[ "$disk" =~ ^([0-9]{1,3})%$ ]] && (( 10#${BASH_REMATCH[1]} >= 85 )); then
-        printf '📦 磁盘偏紧：先运行磁盘占用分析，不自动删文件。\n'
+        printf '%s\n' '📦 磁盘偏紧：先运行磁盘占用分析，不自动删文件。'
     fi
     case "$platform" in
         openwrt)
@@ -78,35 +80,35 @@ opt_baseline() {
                 sw=$(uci -q get firewall.@defaults\[0\].flow_offloading 2>/dev/null || true)
                 hw=$(uci -q get firewall.@defaults\[0\].flow_offloading_hw 2>/dev/null || true)
             fi
-            printf '📡 WAN 设备：%s · 软件卸载：%s · 硬件卸载：%s\n' "${wan:-未知}" "${sw:-未显式配置/未知}" "${hw:-未显式配置/未知}"
+            printf '📡 WAN 设备：%s · 软件卸载：%s · 硬件卸载：%s\n' "${wan:-$unknown}" "${sw:-$offload_unknown}" "${hw:-$offload_unknown}"
             if [[ "$hw" == 1 || "$sw" == 1 ]]; then
-                printf '⚠️  已启用流量卸载，先确认队列没有被绕过；本工具不会自动关闭卸载。\n'
+                printf '%s\n' '⚠️  已启用流量卸载，先确认队列没有被绕过；本工具不会自动关闭卸载。'
             fi
             if [[ -r "$OPT_CONFIG" ]] && opt_has uci; then
-                printf '🎛️  已登记的 SQM 队列（不含配置密钥）：\n'
+                printf '%s\n' '🎛️  已登记的 SQM 队列（不含配置密钥）：'
                 out=$(uci -q show sqm 2>/dev/null || true)
-                printf '%s\n' "$out" | awk -F= '$1 ~ /^sqm\.[a-zA-Z0-9_@\[\]]+$/ && $2=="queue"'
+                printf '%s\n' "$out" | awk -F= '$2=="queue" && ($1 ~ /^sqm\.[a-zA-Z0-9_]+$/ || $1 ~ /^sqm\.@queue\[[0-9]+\]$/) {print $1}'
             else
-                printf '🎛️  未检测到 SQM 配置；先量空闲和满载延迟，再决定是否引入 SQM。\n'
+                printf '%s\n' '🎛️  未检测到 SQM 配置；先量空闲和满载延迟，再决定是否引入 SQM。'
             fi
-            printf '📏 下载/上传值以有线实测为准；不猜带宽、不自动测速。\n'
+            printf '%s\n' '📏 下载/上传值以有线实测为准；不猜带宽、不自动测速。'
             ;;
         linux)
             if opt_has systemd-detect-virt; then virt=$(systemd-detect-virt 2>/dev/null || true); fi
-            printf '🧩 虚拟化：%s\n' "${virt:-未知}"
+            printf '🧩 虚拟化：%s\n' "${virt:-$unknown}"
             if opt_has tuned-adm; then
                 out=$(opt_tuned_recommend || true)
-                printf '🎛️  TuneD 当前：%s · 建议：%s\n' "$(opt_tuned_current || printf '未知')" "${out:-无可靠建议}"
+                printf '🎛️  TuneD 当前：%s · 建议：%s\n' "$(opt_tuned_current || printf '%s' "$unknown")" "${out:-$no_recommendation}"
             else
-                printf '🎛️  未安装 TuneD；不会叠加 sysctl、改 CPU governor 或强制安装依赖。\n'
+                printf '%s\n' '🎛️  未安装 TuneD；不会叠加 sysctl、改 CPU governor 或强制安装依赖。'
             fi
             ;;
         macos)
-            printf '🔋 电源：%s\n' "${battery:-未知}"
-            printf '📂 Finder 路径栏：%s；可调整此用户的使用偏好，不宣称提高跑分。\n' "$(opt_finder_current || printf '未知')"
-            printf '🧩 不重启 Finder，不改系统安全、交换空间或访问权限。\n'
+            printf '🔋 电源：%s\n' "${battery:-$unknown}"
+            printf '📂 Finder 路径栏：%s；可调整此用户的使用偏好，不宣称提高跑分。'$'\n' "$(opt_finder_current || printf '%s' "$unknown")"
+            printf '%s\n' '🧩 不重启 Finder，不改系统安全、交换空间或访问权限。'
             ;;
-        wsl) printf '🪟 WSL 仅提供来宾基线；系统电源与日常桌面配置请在 Windows 原生入口调整。\n' ;;
+        wsl) printf '%s\n' '🪟 WSL 仅提供来宾基线；系统电源与日常桌面配置请在 Windows 原生入口调整。' ;;
     esac
 }
 
@@ -159,7 +161,9 @@ opt_sqm_validate() {
 
 opt_sqm_ready() {
     opt_is_openwrt && opt_root || { opt_err '仅在 OpenWrt 本机以管理员身份执行。'; return 1; }
-    [[ -x "$OPT_SQM_INIT" ]] && opt_has tc && opt_sqm_clean || { opt_err 'SQM 服务或 tc 不可用，或还有未提交的 SQM 变更。'; return 1; }
+    [[ -x "$OPT_SQM_INIT" ]] || { opt_err '找不到可执行的 SQM 服务脚本。'; return 1; }
+    opt_has tc || { opt_err '缺少 tc，无法验证实时队列。'; return 1; }
+    opt_sqm_clean || { opt_err 'SQM 存在未提交的变更，或无法确认配置干净。'; return 1; }
     if [[ "$(uci -q get firewall.@defaults\[0\].flow_offloading_hw 2>/dev/null || true)" == 1 ||
           "$(uci -q get firewall.@defaults\[0\].flow_offloading 2>/dev/null || true)" == 1 ]]; then
         opt_err '检测到流量卸载；保持路由配置不变，请先确认卸载与整形兼容。'
@@ -188,7 +192,7 @@ opt_sqm_apply() (
     local name=$1 down=$2 up=$3 backup stage lock
     opt_sqm_validate "$name" && opt_sqm_ready && opt_sqm_live || { opt_err '当前没有可验证的 SQM 基线，未改限速。'; return 1; }
     if [[ "$OPT_DOWN" == "$down" && "$OPT_UP" == "$up" ]]; then
-        printf '✅ 目标速率已经生效，无需重载。\n'
+        printf '%s\n' '✅ 目标速率已经生效，无需重载。'
         return 0
     fi
     opt_confirm || return 1
@@ -240,7 +244,7 @@ opt_sqm_restore() (
         fi
         return 1
     fi
-    printf '✅ 已恢复 SQM 的旧配置和接口队列。\n'
+    printf '%s\n' '✅ 已恢复 SQM 的旧配置和接口队列。'
 )
 
 opt_tuned_current() {
@@ -272,8 +276,8 @@ opt_tuned_apply() {
             [[ "$wanted" == "$recommendation" ]] || { opt_err '该配置不是本机 TuneD 推荐项。'; return 1; };;
         *) opt_err '仅支持 balanced 或受支持的本机推荐项。'; return 1;;
     esac
-    if [[ "$previous" == "$wanted" ]]; then printf '✅ TuneD 已在使用该配置。\n'; return 0; fi
-    printf '🎛️  TuneD：%s → %s；会改系统运行设置，适合维护窗口。\n' "$previous" "$wanted"
+    if [[ "$previous" == "$wanted" ]]; then printf '%s\n' '✅ TuneD 已在使用该配置。'; return 0; fi
+    printf '🎛️  TuneD：%s → %s；会改系统运行设置，适合维护窗口。'$'\n' "$previous" "$wanted"
     opt_confirm || return 1
     backup=$(opt_new_backup "$OPT_STATE" tuned) || return 1
     printf '%s\n' "$previous" > "$backup/before" && printf '%s\n' "$wanted" > "$backup/after" || return 1
@@ -309,7 +313,7 @@ opt_finder_apply() {
     local previous backup
     if ! opt_is_mac || opt_root; then opt_err '用当前 macOS 桌面账号执行，不能用 sudo。'; return 1; fi
     previous=$(opt_finder_current) || { opt_err 'Finder 路径栏现有值不可验证。'; return 1; }
-    if [[ "$previous" == 1 ]]; then printf '✅ Finder 路径栏已开启。\n'; return 0; fi
+    if [[ "$previous" == 1 ]]; then printf '%s\n' '✅ Finder 路径栏已开启。'; return 0; fi
     opt_confirm || return 1
     backup=$(opt_new_backup "$OPT_PROFILE_STATE" finder) || return 1
     printf '%s\n' "$previous" > "$backup/before" && printf '1\n' > "$backup/after" || return 1
@@ -350,14 +354,14 @@ opt_restore() {
         [[ "$(opt_finder_current)" == "$after" ]] || { opt_err 'Finder 偏好已修改，拒绝覆盖。'; return 1; }
         opt_finder_set "$before" || return 1
     fi
-    printf '✅ 已撤销此项优化。\n'
+    printf '%s\n' '✅ 已撤销此项优化。'
 }
 
 optimize_main() {
     local platform=${1:-unknown} apply=0 action='' section='' down='' up='' profile='' backup=''
     OPT_STATE=/root/.shellbento-optimize
     OPT_PROFILE_STATE="$HOME/.shellbento-optimize"
-    shift
+    if (( $# )); then shift; fi
     while (( $# )); do
         case "$1" in
             --help|-h) opt_usage; return 0 ;;
@@ -385,20 +389,23 @@ optimize_main() {
                 opt_err '仅 OpenWrt；需要明确提供 1–10000000 kbit/s 的下载和上传值。'; return 2;
             }
             opt_sqm_validate "$section" || return 1
-            printf '👀 SQM %s (%s)：下载 %s → %s、上传 %s → %s kbit/s。\n' "$section" "$OPT_IFACE" "$OPT_DOWN" "$down" "$OPT_UP" "$up"
-            if (( apply )); then opt_sqm_apply "$section" "$down" "$up"; return; fi ;;
+            printf '👀 SQM %s (%s)：下载 %s → %s、上传 %s → %s kbit/s。'$'\n' "$section" "$OPT_IFACE" "$OPT_DOWN" "$down" "$OPT_UP" "$up"
+            if (( apply )); then opt_sqm_apply "$section" "$down" "$up"; return; fi
+            opt_sqm_ready || { opt_err '仅预览，未修改设置。'; return 1; }
+            opt_sqm_live || { opt_err '接口上未发现预期的 SQM 根队列；未修改设置。'; return 1; }
+            printf '%s\n' '✅ 当前具备 SQM 调整条件。执行前仍会重新核对。' ;;
         tuned)
             [[ "$platform" == linux && "$profile" =~ ^[A-Za-z0-9_-]+$ ]] || return 2
-            printf '👀 TuneD 计划：%s（应用时重新验证硬件建议）。\n' "$profile"
+            printf '👀 TuneD 计划：%s（应用时重新验证硬件建议）。'$'\n' "$profile"
             if (( apply )); then opt_tuned_apply "$profile"; return; fi ;;
         finder)
             [[ "$platform" == macos ]] || return 2
-            printf '👀 仅开启 Finder 路径栏，可撤销。\n'
+            printf '%s\n' '👀 仅开启 Finder 路径栏，可撤销。'
             if (( apply )); then opt_finder_apply; return; fi ;;
         restore)
-            printf '👀 待核对的备份：%s。若当前设置已被其他程序改过，将拒绝覆盖。\n' "$backup"
+            printf '👀 待核对的备份：%s。若当前设置已被其他程序改过，将拒绝覆盖。'$'\n' "$backup"
             if (( apply )); then opt_restore "$backup"; return; fi ;;
     esac
-    printf '👀 仅预览，未修改设置。\n'
+    printf '%s\n' '👀 仅预览，未修改设置。'
 }
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then optimize_main "$@"; fi
