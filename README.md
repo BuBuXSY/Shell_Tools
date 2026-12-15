@@ -150,6 +150,22 @@ sudo ./system_self_heal.sh --rollback BACKUP_ID
 
 控制端需要 Python 3 和 OpenSSH（Windows 可用 WSL）；每台被查主机需要已部署默认位置的 ShellBento（`~/.local/share/ShellBento`）。新模式只调用固定的 JSON 快照，不部署文件、不提权、不接受新主机密钥、不发现或扫描其它主机。最多 64 台，默认 3 路并发、每台 12 秒。缺数据、超时和失败单列；退出码 0 为预览正常或全部健康、1 为存在异常或缺数据、2 为参数/清单错误。默认内存和系统盘阈值均为 90%；比较前后需保持同一设备 ID 和阈值。状态仅写报告，不自动推送或修复。旧 `--host` 用法不变。
 
+
+## 🕒 定时只读巡检与异常去重
+
+[配置示例](examples/scheduling/fleet-schedule.example.json) 放到 `~/.config/shellbento/fleet-schedule.json`，同目录放已经审阅过的 `hosts.json`；只选择一个授权分组。先用不带 `--run` 的命令验配置，不连接主机、不写状态：
+
+```bash
+python3 lib/fleet_schedule.py --config "$HOME/.config/shellbento/fleet-schedule.json"
+```
+
+手动试跑前，先创建配置里独立的 `state_dir`，权限设为 `0700`（如 `install -d -m 700 "$HOME/.local/state/shellbento/lab"`）。确认 SSH 别名、主机指纹和范围后，再加 `--run`。每个分组或不同告警策略用不同的状态目录；清单目标或阈值改变时不会悄悄替换原基线。
+
+默认同一种状态连续出现 **2 次** 才确认，第一次正常保持安静。相邻采集间隔超过 90 分钟时，未确认的计数会重置；已经确认的状态仍保留。只在新增异常、已确认的异常变化或恢复时向 stdout 输出 JSONL；重复结果不输出。最近 128 条事件持久保存到私有 `fleet-state.json`，重叠的任务直接跳过。只读 SSH 不修复主机，也不向外部发送通知。
+
+- **Linux systemd 用户定时器**：审阅 [service](examples/scheduling/shellbento-fleet.service) 和 [timer](examples/scheduling/shellbento-fleet.timer)，核对 Python、仓库与配置路径后，由操作者复制到 `~/.config/systemd/user/`，手动重载并启用。每半小时采集，事件可在用户 journal 读取。停止用 `systemctl --user disable --now shellbento-fleet.timer`。
+- **cron / OpenWrt cron**：参考 [cron 示例](examples/scheduling/crontab.example) 填实际绝对路径，使用本地日志，注意定期轮换。OpenWrt 作为控制端需要 Python 3 和 OpenSSH 客户端；只作为被巡检端不需要额外安装 Python。删除对应 cron 行即可停止。
+
 ## 🏆 三大亮点
 
 | 亮点 | 怎么做到的 |

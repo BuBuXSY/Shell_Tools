@@ -1,0 +1,3 @@
+# Copy only after an offline preview and manual test. Set HOME or use absolute paths.
+# The state directory must already exist and be private (0700).
+*/30 * * * * umask 077; /usr/bin/python3 "$HOME/.local/share/ShellBento/lib/fleet_schedule.py" --config "$HOME/.config/shellbento/fleet-schedule.json" --run >> "$HOME/.local/state/shellbento/lab/cron-events.log" 2>&1

@@ -145,6 +145,22 @@ Copy the [example inventory](examples/hosts.example.json) to your own `hosts.jso
 
 The controller needs Python 3 and OpenSSH (WSL works for Windows). Each selected host needs a ShellBento checkout at the default path, `~/.local/share/ShellBento`. This mode only runs the fixed JSON health snapshot. It does not deploy files, elevate privileges, accept new host keys, or discover other hosts. An inventory can contain up to 64 hosts, with three concurrent sessions and a 12-second per-host timeout by default. Exit codes: 0 for a valid plan or all healthy, 1 for an issue or unavailable reading, 2 for bad input. The default memory and system-disk thresholds are 90%. Use the same host IDs and thresholds when comparing. No automatic notifications or repairs are enabled; the legacy `--host` mode remains unchanged.
 
+
+## 🕒 Scheduled read-only checks and event deduplication
+
+Copy the [schedule config](examples/scheduling/fleet-schedule.example.json) to `~/.config/shellbento/fleet-schedule.json`, with your reviewed `hosts.json` next to it. Select one authorized group. Validate offline first (no SSH and no state writes):
+
+```bash
+python3 lib/fleet_schedule.py --config "$HOME/.config/shellbento/fleet-schedule.json"
+```
+
+Create the configured private `state_dir` with mode `0700` (for example, `install -d -m 700 "$HOME/.local/state/shellbento/lab"`). Check SSH aliases, keys and scope before manually adding `--run`. Use separate directories for separate group policies. Changes to targets or thresholds refuse to overwrite the existing baseline; choose a fresh state directory.
+
+Reports confirm a state after **two consecutive observations** by default. The first healthy reading is quiet. A gap over 90 minutes resets unconfirmed counts, not confirmed states. Only new issues, confirmed issue-state changes and recoveries are emitted to local stdout as JSONL. The last 128 events also persist in private `fleet-state.json`. Overlapping runs skip rather than starting another SSH batch. No automatic repairs or external notifications.
+
+- **Linux systemd user timer:** review the [service](examples/scheduling/shellbento-fleet.service) and [timer](examples/scheduling/shellbento-fleet.timer), check local paths, then copy them into `~/.config/systemd/user/` and manually reload and enable the timer. It runs twice an hour; read events in the user journal. To stop: `systemctl --user disable --now shellbento-fleet.timer`.
+- **cron / OpenWrt cron:** adapt the [cron example](examples/scheduling/crontab.example) to local absolute paths and rotate the local log. An OpenWrt controller needs Python 3 and OpenSSH; a router being observed does not need Python for its snapshot. Remove the cron line to stop.
+
 ## 🏆 Why this toolbox?
 
 | ✨ Highlight | 🔧 How it works |
