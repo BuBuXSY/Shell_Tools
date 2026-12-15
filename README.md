@@ -168,6 +168,13 @@ python3 lib/fleet_schedule.py --config "$HOME/.config/shellbento/fleet-schedule.
 
 📊 将现有巡检 JSON 接入监控：[Prometheus 指标导出](docs/prometheus.md)。
 
+## 📈 跨主机趋势与回滚中心
+
+这两个工具只处理你指定的本地文件，不会连 SSH、安装依赖或修改设备。需要 Python 3。
+
+- **跨主机趋势**：用同一组稳定的主机 ID 保存多次完整巡检 JSON，然后按时间比较。异常事件日志不能替代完整快照。[用法和缺失数据说明](docs/fleet-trends.md)
+- **统一回滚中心**：在指定备份根目录列出备份、查看状态差异和恢复预览。不会执行、删除或覆盖文件；部分旧格式只能盘点。[支持的备份和安全边界](docs/rollback-center.md)
+
 ## 🏆 三大亮点
 
 | 亮点 | 怎么做到的 |
