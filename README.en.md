@@ -1,0 +1,182 @@
+# 🍱 ShellBento · Terminal Ops Toolbox
+
+**One toolbox, served for your system.** 🩺 Check first, 👀 preview changes, and 🛡️ keep a rollback path where supported.
+
+> 🎯 **In one line**: 25 Shell scripts including the installer for Linux / OpenWrt / macOS ops. Flagships: `kernel_optimization.sh` (BBR / sysctl tuning with `--plan` preview and transactional rollback — no more blind overwrites 🚫) and `Auto_Upgrade_Nginx.sh` (Nginx source builds with official signature verification 🔐 and automatic rollback on failure ↩️). Plus FRP 🚇, SSL certificates 🔒, health checks 🩺, DNS 🧠 and log analysis 📊.
+
+[![ShellBento CI](https://github.com/BuBuXSY/ShellBento/actions/workflows/shell-tools-lint.yml/badge.svg)](https://github.com/BuBuXSY/ShellBento/actions/workflows/shell-tools-lint.yml)
+[![Tools](https://img.shields.io/badge/tools-25-blue.svg)](README.en.md)
+[![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20OpenWrt-green.svg)](README.en.md)
+[![License](https://img.shields.io/badge/license-MIT-orange.svg)](LICENSE)
+
+<p align="center">
+  <img src="assets/demo-terminal.svg" alt="ShellBento terminal demo: dashboard and --plan preview" width="100%" />
+</p>
+
+🌐 [中文说明](README.md)
+
+## 📦 One download entry point
+
+Download and inspect first. The POSIX shell entry point prints the package manager and missing prerequisites without making changes. `--apply` checks out Git into a new user directory. Add `--install-deps` to approve installing missing Git/Bash from the configured repositories; interactive sessions ask again. Only dependency installation may use sudo. It does not add repositories, overwrite existing directories, or change shell profiles.
+
+```bash
+curl -fsSLo install-shellbento.sh https://raw.githubusercontent.com/BuBuXSY/ShellBento/main/install.sh
+less install-shellbento.sh
+sh install-shellbento.sh --channel preview                  # preview only
+sh install-shellbento.sh --channel preview --apply --open   # install and open
+```
+
+Without the preview channel, it uses `main`. The default location is `~/.local/share/ShellBento`; `--dir "$HOME/ShellBento"` selects a new location. Use `sh` on Linux, macOS, WSL, or OpenWrt. Root-only OpenWrt hosts require `--allow-openwrt-root`. If the configured repositories lack a package, install it manually; no fallback repositories are added. On native Windows, use the preview branch's PowerShell script instead.
+
+## ⚡ Try it in one minute (read first, run second 👀)
+
+Every script runs standalone — no need to clone the whole repo. We **do not recommend `curl | bash`** 🙅 — download, read, then run:
+
+```bash
+# ⭐ Flagship: kernel tuning — preview the plan first, writes nothing
+curl -O https://raw.githubusercontent.com/BuBuXSY/ShellBento/main/kernel_optimization.sh
+less kernel_optimization.sh
+bash kernel_optimization.sh --scene vps --plan
+
+# 🩺 Read-only health snapshot, zero side effects
+curl -O https://raw.githubusercontent.com/BuBuXSY/ShellBento/main/system_health_snapshot.sh
+bash system_health_snapshot.sh --format json
+```
+
+Or grab everything and use the interactive toolbox 🧰:
+
+```bash
+git clone --branch p0-p1-positioning https://github.com/BuBuXSY/ShellBento.git
+cd ShellBento
+./shell_tools.sh --dashboard
+```
+
+From the ShellBento menu, press `d` for readiness checks or `t` for the optional setup wizard. The launcher detects Linux, OpenWrt, macOS, and WSL, then shows only tools enabled on that platform. Direct scripts and the full `--list` catalog remain available. `--run` rejects tools not enabled on the detected platform. Detection alone never installs anything or changes configuration.
+
+```bash
+./shell_tools.sh --platform
+./shell_tools.sh --list --available
+./shell_tools.sh --diagnose
+./shell_tools.sh --doctor
+./shell_tools.sh --doctor update_frp.sh
+```
+
+`--doctor` checks the platform, script files, interpreters, and common commands without running the tools or installing dependencies. A selected tool returns 1 if blocked; the full inventory is informational. It does not verify permissions, versions, or network access.
+
+`--diagnose` is read-only: it runs router diagnostics on OpenWrt, a health snapshot on Linux/macOS/WSL, and platform inspection on native Windows Bash or an unknown system. OpenWrt still requires Bash; individual tools may require additional dependencies.
+
+### 🧭 Device-aware optimization (read-only by default)
+
+Press `o` or run `./shell_tools.sh --optimize`. It reads local CPU, memory, storage, and platform capabilities; it does not benchmark the Internet or change settings by default.
+
+- 📡 **OpenWrt:** preview or adjust the rates on one already enabled, named CAKE/fq_codel SQM queue. Use wired measurements for both rate inputs; there is no guessed bandwidth. It leaves firewall/offload policy untouched, keeps a backup, and attempts recovery if configuration or queue verification fails.
+- 🐧 **Linux:** preview or apply `balanced` or an eligible hardware-recommended TuneD profile. No extra sysctl changes, dependency installs, or host tuning from WSL/containers.
+- 🍎 **macOS:** enable the current user's Finder path bar as a reversible usability preference, not a performance claim.
+- 🪟 **Windows:** `.\optimize_windows.ps1` inspects the device and available power plans. `-Balanced -Apply` switches only to an existing Balanced plan after confirmation, saving the previous plan. No services, updates, startup entries, or apps are disabled.
+
+For Bash, add `--apply` to a single selected action and enter `APPLY`. Use `--optimize --restore <backup-directory>` to preview undo; add `--apply` to confirm. The Windows undo command is `.\optimize_windows.ps1 -Restore <backup-file> -Apply`. Restore refuses settings that changed after the backup. OpenWrt previews check for pending SQM changes, flow offload, and a live queue; blocked previews explain why without writing anything. For router changes, stay connected over LAN or console and compare loaded latency and throughput before/after.
+
+### 🖥️ Optional terminal setup
+
+Use `t` in the toolbox or `./shell_tools.sh --setup-terminal` on Linux, macOS, or WSL. Select Fastfetch, Pokemonsay, Oh My Zsh, or Starship independently. Explicit switches only preview unless you add `--apply`.
+
+```bash
+./shell_tools.sh --setup-terminal --fastfetch --pokemonsay --oh-my-zsh --starship
+```
+
+Oh My Zsh uses `robbyrussell` on its own, with Git, Extract, suggestions, and syntax highlighting. When Starship is also selected, it is the only prompt. Existing custom prompts and the default login shell are left alone. Homebrew, APT, DNF/YUM, Pacman, Zypper, and APK are supported when the packages are available; no package sources are added. OpenWrt is excluded.
+
+On Windows, run `.\setup_terminal.ps1` to choose Fastfetch and/or Oh My Posh with a simple theme that does not need a Nerd Font. Explicit switches preview unless you add `-Apply`.
+
+```powershell
+.\setup_terminal.ps1 -Fastfetch -OhMyPosh
+```
+
+PowerShell execution policy and terminal fonts are not changed. Use WSL for Pokemonsay and Oh My Zsh.
+
+## 🏆 Why this toolbox?
+
+| ✨ Highlight | 🔧 How it works |
+| --- | --- |
+| 🔐 **Signature / hash verification** | Nginx sources verified against the official signature + pinned fingerprint; acme.sh, OpenSSL, PCRE2, zlib pinned by version + SHA-256; FRP downloads checked against official checksums with tar path-traversal protection. Zero `curl \| bash` in the whole repo 🚫 |
+| ↩️ **Transactional rollback** | Downloads land in isolated temp dirs, staged then atomically swapped; failed Nginx / FRP starts restore the previous binary; kernel tuning writes backups + a runtime recovery script 💾 |
+| 👀 **Dry-run / `--plan` preview** | Write-capable scripts show the plan before touching your system: `kernel_optimization.sh --plan`, `Auto_Upgrade_Nginx.sh --plan`, `cleanup_junk.sh` previews by default 🧹 |
+
+## 🎪 Tool catalog (25 Shell scripts + the PowerShell wizard and extras)
+
+<details>
+<summary>🧰 Toolbox & self-check (4)</summary>
+
+| 🔧 File | 🎯 Purpose | ⚠️ Notes |
+| --- | --- | --- |
+| `install.sh` | 🍱 Installer | Preview by default; explicitly apply to clone into a new directory |
+| `shell_tools.sh` | 🧰 Interactive toolbox | Categories, health dashboard, parameter preview, change confirmation |
+| `shell_tools_lint.sh` | 🧪 Repository self-check | ShellCheck + userscript smoke test |
+| `platform_check.sh` | 🧭 Platform detection | Linux / macOS / OpenWrt, package & service managers |
+| `shell_security_scan.sh` | 🛡️ Shell security scan | Read-only; dangerous pattern hints |
+
+</details>
+
+<details>
+<summary>🔧 Write-capable ops (root, 6)</summary>
+
+| 🔧 File | 🎯 Purpose | ⚠️ Notes |
+| --- | --- | --- |
+| `kernel_optimization.sh` | ⭐ Linux kernel & network tuning | root; server scenes; `--plan` preview, backup & recovery |
+| `Auto_Upgrade_Nginx.sh` | ⭐ Build / upgrade Nginx from source | root; official signature check; transactional rollback |
+| `install_cert.sh` | 🔐 Issue, renew & deploy SSL certs | root; pinned & verified acme.sh |
+| `update_frp.sh` | 🚇 Install, update, uninstall FRP | OpenWrt / Linux; first install does not auto-start |
+| `update_Country.sh` | 🌏 Update GeoIP Country.mmdb | Conditional download; atomic swap |
+| `cleanup_junk.sh` | 🧹 Junk & cache cleanup | Preview by default; age/size based |
+
+</details>
+
+<details>
+<summary>🩺 Read-only inspection & diagnostics (8)</summary>
+
+| 🔧 File | 🎯 Purpose | ⚠️ Notes |
+| --- | --- | --- |
+| `server_security_audit.sh` | 🛡️ Server security audit | Read-only; strict exit codes |
+| `system_health_snapshot.sh` | 🩺 System health snapshot | Read-only; text / JSON; strict mode |
+| `system_self_heal.sh` | 🩹 Self-heal assistant | Read-only diagnosis; fix suggestions |
+| `router_diagnostics.sh` | 🛜 Router diagnostics | Read-only; forwarding, conntrack, routes, MTU |
+| `remote_inspection.sh` | 🌐 Remote inspection hub | SSH read-only checks; preview support |
+| `server_benchmark.sh` | 🚀 Performance benchmark | Read-only; text / JSON |
+| `disk_usage_analyzer.sh` | 💽 Disk usage analysis | Read-only; multi-directory |
+| `ssl_cert_monitor.sh` | 🔐 SSL expiry monitor | GNU / BSD date compatible |
+
+</details>
+
+<details>
+<summary>🌐 Network / DNS / logs (5) + 💾 backup (1)</summary>
+
+| 🔧 File | 🎯 Purpose | ⚠️ Notes |
+| --- | --- | --- |
+| `collect_repeat_dns.sh` | 🧠 Analyze repeated mosdns queries | Plain-text config; atomic rule updates; single-instance lock |
+| `enhanced-doh-test.sh` | 🧪 DoH endpoint latency & capability test | Table / JSON / CSV |
+| `nginx_access_analyzer.sh` | 📊 Nginx access log analysis | Read-only; WeCom webhook push |
+| `search_ip.sh` | 🔍 High-frequency DNS client IPs in Nginx logs | IP cache; WeCom webhook push |
+| `server_status_report.sh` | 📊 Server status report | `--dry-run` support |
+| `system_config_backup.sh` | 💾 Critical config backup | Mode `600`; SHA-256 verified |
+
+</details>
+
+<details>
+<summary>🧩 Extras (non-Shell, 2)</summary>
+
+| 🔧 File | 🎯 Purpose | ⚠️ Notes |
+| --- | --- | --- |
+| `setup_terminal.ps1` | 🪟 Windows terminal wizard | Preview Fastfetch / Oh My Posh; use `-Apply` to install |
+| `Mactype助手增强版 (Edge优化)-1.0.0.user.js` | ✨ Edge font rendering enhancer | Tampermonkey / Violentmonkey |
+| `VPS_nginx_CDN_伪装网址.conf` | 🧱 HTTPS camouflage & reverse-proxy template | Replace domain, cert and ports before use |
+
+</details>
+
+## 📚 More
+
+- 📖 Full documentation (Chinese): [README.md](README.md)
+- 📝 Changelog: [CHANGELOG.md](CHANGELOG.md)
+- 🛡️ Security policy: [SECURITY.md](SECURITY.md)
+- 🤝 Contributing: [CONTRIBUTING.md](CONTRIBUTING.md)
+
+> 💡 Output contract: JSON/CSV goes to stdout only, status to stderr; `NO_COLOR` is honored; exit codes are `0` ok / `1` findings / `2` usage error — built for automation 🤖.

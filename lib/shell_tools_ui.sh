@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Shared optional presentation helpers for Shell_Tools.
+# Shared optional presentation helpers for ShellBento.
 # Sourcing this file has no side effects.
 
 # shellcheck disable=SC2120

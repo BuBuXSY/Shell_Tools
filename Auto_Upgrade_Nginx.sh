@@ -24,6 +24,8 @@
 # ====================================================
 # 🌉 Nginx 编译安装脚本 v3.1
 # 支持最新主线版本 / 稳定版本
+# 🍱 项目：ShellBento
+# 🧭 使用边界：Linux/systemd；先用 --plan 查计划，正式执行前检查服务与站点兼容性。
 # By: BuBuXSY
 # Version: 2026-12-02 (v3.1)
 #
@@ -31,7 +33,7 @@
 #   1. 依赖版本升级：OpenSSL 3.5.7 -> 4.1.1（可 --openssl lts 回落 3.5.10）、
 #      PCRE2 10.47 -> 10.49、zlib 1.3.1 -> 1.4、ngx_brotli 跟随上游 2026-10。
 #   2. 新增静态模块：ngx_devel_kit、headers-more、set-misc、ngx_cache_purge、
-#      可选 njs（--njs）。中文字面收益见 README 段。
+#      v3.0 的 njs 为可选模块；v3.1 改为默认编入，见下方版本摘要。
 #   3. 新增 --with-http_degradation_module：可配置 sbrk 阈值，触发后返回 204 或关闭连接（444）。
 #   4. 移除 --with-mail/mail_ssl：本机配置无 mail 段，属于白送的攻击面。
 #   5. OpenSSL 版本可命令行指定（--openssl 4.1.1|3.5.10|...），自选版本的 commit 由 tag 现查，
@@ -46,13 +48,13 @@
 # v3.1 变更摘要（相对 v3.0）
 #   1. njs 改为默认编入（--no-njs 可关）。
 #   2. 砍掉无用的模块与指令：mail/mail_ssl、http_flv、http_mp4、
-#      http_autoindex、http_userid —— 只减攻击面与体积，不影响现有站点。
+#      http_autoindex、http_userid ；仍在使用相关指令的站点须先调整并验证配置。
 #   3. 指令集改为「按硬件自动选可移植基线」：x86_64 按 CPU 实测能力落到
 #      x86-64-v2/v3/v4，aarch64 用发行版默认基线，不再默认 -march=native。
 #      native 仍可用 NGINX_MARCH=native 显式打开。
 #      这样二进制不会绑死当前 CPU 型号，换同指令集级别的机器仍能跑。
 #   4. 编译目录仍是“编完即清”，另外新增启动时收割历史残留（默认 2 天前的
-#      nginx-build.*），并配套 cron 清理脚本 nginx_build_gc.sh。
+#      nginx-build.*），可按需自行配置 cron 定期清理（仓库未附带独立 cron 脚本）。
 # ====================================================
 
 set -uo pipefail
@@ -299,13 +301,11 @@ preflight_curve_compat() {
 }
 
 # 收割历史残留编译目录。默认只删 2 天前的 nginx-build.*，避免删掉正在进行的编译；
-# 编完即清的即时清理在 cleanup() 里仍然保留。独立 cron 见 nginx_build_gc.sh。
+# 编完即清的即时清理在 cleanup() 里仍然保留。如需独立 cron 定期清理，可自行配置调用本函数的清理逻辑。
 prune_stale_build_dirs() {
     local root="${1:-/var/tmp}"
     local keep_days="${NGINX_BUILD_KEEP_DAYS:-2}"
     local d n=0 freed=0
-    local before_kb
-    before_kb=$(df -Pk "$root" 2>/dev/null | awk 'NR==2{print $4}')
     while IFS= read -r d; do
         [[ -z "$d" ]] && continue
         freed=$((freed + $(du -sk "$d" 2>/dev/null | awk '{print $1}')))
@@ -582,7 +582,7 @@ create_nginx_user() {
         print_msg SUCCESS "已创建系统用户: $NGINX_USER 👤"
     else
         print_msg INFO "nginx 用户已存在，跳过创建"
-        if ! id -nG "$NGINX_USER" | tr ' ' '\n' | grep -Fxq "$NGINX_GROUP"; then
+        if ! grep -Fxq "$NGINX_GROUP" < <(id -nG "$NGINX_USER" | tr ' ' '\n'); then
             usermod -a -G "$NGINX_GROUP" "$NGINX_USER" \
                 || { print_msg ERROR "无法将 $NGINX_USER 加入 $NGINX_GROUP 组"; exit 1; }
         fi
@@ -880,7 +880,7 @@ resolve_tag_commit() {
 
 # 有版本标签的模块选最新正式标签；按提交发布的模块跟踪默认分支。
 download_latest_module() {
-    local repo=$1 name=$2 mode=$3 refs tag commit url="https://github.com/$1.git"
+    local name=$2 mode=$3 refs tag commit url="https://github.com/$1.git"
     local -a git_args=()
     [[ -n "$NETWORK_PROXY" ]] && git_args=(-c "http.proxy=$NETWORK_PROXY")
     if [[ "$mode" == head ]]; then
@@ -901,7 +901,7 @@ download_latest_module() {
             END {print (peeled != "" ? peeled : direct)}
         ' <<<"$refs")
     fi
-    print_msg INFO "📥 $name 上游 $tag（${commit:0:12}）"
+    print_msg INFO "📥 $name 上游 ${tag}（${commit:0:12}）"
     clone_pinned_repo "$url" "$BUILD_DIR/$name" "$commit" "$name"
 }
 
@@ -1132,7 +1132,7 @@ detect_cpu_flags() {
     local mode="${NGINX_MARCH:-auto}"
     case "$mode" in
         native)
-            print_msg WARN "NGINX_MARCH=native：产物将绑定当前 CPU 型号，仅适合“只在本机跑”" >&2
+            print_msg WARN "NGINX_MARCH=native：产物将绑定当前 CPU 型号，仅适合「只在本机跑」" >&2
             echo "-march=native -mtune=native"
             return 0
             ;;
@@ -1157,6 +1157,7 @@ detect_cpu_flags() {
             } END { for (flag in seen) if (seen[flag] == cores) printf "%s ", flag }' /proc/cpuinfo)
             local v2="cx16 lahf_lm popcnt pni ssse3 sse4_1 sse4_2"
             local v3="$v2 avx avx2 bmi1 bmi2 f16c fma abm movbe xsave"
+            # shellcheck disable=SC2034 # v2/v3/v4 经 ${!requirements} 间接引用
             local v4="$v3 avx512f avx512bw avx512cd avx512dq avx512vl"
             for level in 4 3 2; do
                 local requirements="v$level"
@@ -1255,7 +1256,7 @@ build_nginx() {
 
     local cpu_flags
     cpu_flags=$(detect_cpu_flags)
-    print_msg INFO "🔧 CPU 特性标志: ${cpu_flags:-<无>}（NGINX_MARCH=${NGINX_MARCH}，架构 $(uname -m)）"
+    print_msg INFO "🔧 CPU 特性标志: ${cpu_flags:-"<无>"}（NGINX_MARCH=${NGINX_MARCH}，架构 $(uname -m)）"
 
     # 修复：-O3 在部分 GCC 版本下有优化激进导致的潜在问题，改为 -O2 更稳定；
     #       移除已废弃的 --param=ssp-buffer-size（GCC 10+ 会告警）
@@ -1595,7 +1596,7 @@ assert_nginx_build() {
         || { print_msg ERROR "读取 Nginx 编译信息失败: $binary"; return 1; }
     built_openssl=$(awk '/^built with OpenSSL / {print $4}' <<<"$conf_line")
     if [[ "$built_openssl" != "$OPENSSL_VERSION" ]]; then
-        print_msg ERROR "Nginx OpenSSL 版本为 ${built_openssl:-未知}，预期 $OPENSSL_VERSION"
+        print_msg ERROR "Nginx OpenSSL 版本为 ${built_openssl:-"未知"}，预期 $OPENSSL_VERSION"
         return 1
     fi
 
@@ -1639,7 +1640,7 @@ show_summary() {
     echo -e "${C_CYAN}║${C_RESET}  🔐 OpenSSL  : ${OPENSSL_VERSION}                        ${C_CYAN}║${C_RESET}"
     echo -e "${C_CYAN}║${C_RESET}  🧩 编译模块 : ${modules} 个                          ${C_CYAN}║${C_RESET}"
     echo -e "${C_CYAN}║${C_RESET}  ⚙️  指令集   : ${NGINX_MARCH}  ($(uname -m))            ${C_CYAN}║${C_RESET}"
-    echo -e "${C_CYAN}║${C_RESET}  🧾 构建清单 : ${MANIFEST_FILE:-未生成}  ${C_CYAN}║${C_RESET}"
+    echo -e "${C_CYAN}║${C_RESET}  🧾 构建清单 : ${MANIFEST_FILE:-"未生成"}  ${C_CYAN}║${C_RESET}"
     echo -e "${C_CYAN}║${C_RESET}  📋 安装日志 : $LOG_FILE  ${C_CYAN}║${C_RESET}"
     echo -e "${C_CYAN}╠══════════════════════════════════════════════╣${C_RESET}"
     echo -e "${C_CYAN}║${C_RESET}  🛠  服务管理命令：                           ${C_CYAN}║${C_RESET}"
@@ -1674,7 +1675,7 @@ cleanup() {
         echo -e "  4️⃣  检查内存余量 : free -h"
         echo -e "  5️⃣  回退 OpenSSL : $0 --openssl lts   （切到 LTS 分支 3.5.x 重编）"
         if [[ "$0" == /proc/self/fd/* || "$0" == /dev/fd/* ]]; then
-            echo -e "  6️⃣  开启调试模式 : DEBUG=1 bash <(curl -fsSL https://raw.githubusercontent.com/BuBuXSY/Shell_Tools/main/Auto_Upgrade_Nginx.sh)"
+            echo -e "  6️⃣  开启调试预览（先下载并检查文件）: DEBUG=1 bash ./Auto_Upgrade_Nginx.sh --plan"
         else
             echo -e "  6️⃣  开启调试模式 : DEBUG=1 bash $0"
         fi

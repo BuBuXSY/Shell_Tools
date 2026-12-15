@@ -24,6 +24,8 @@
 # ====================================================
 # 🔐 SSL 证书管理工具
 # 支持 Let's Encrypt / ZeroSSL，DNS API/手动验证，ECC证书，自动部署并重载nginx
+# 🍱 项目：ShellBento
+# 🧭 使用边界：签发与部署需有效域名和 DNS 权限；正式部署可能写入证书并重载 Nginx。
 # By: BuBuXSY
 # Version: 2026-07-11
 # ====================================================
@@ -775,7 +777,7 @@ install_acme() {
     if grep -Eq '(^/|(^|/)\.\.(/|$))' <<< "$archive_list"; then
         error_exit "acme.sh 源码归档包含不安全路径"
     fi
-    if grep -Ev "^acme\.sh-${ACME_SH_VERSION}(/|$)" <<< "$archive_list" | grep -q .; then
+    if grep -q . < <(grep -Ev "^acme\.sh-${ACME_SH_VERSION}(/|$)" <<< "$archive_list"); then
         error_exit "acme.sh 源码归档目录结构异常"
     fi
     tar -xzf "$ACME_INSTALLER" -C "$ACME_SOURCE_DIR" \
@@ -808,7 +810,7 @@ install_acme() {
     if [[ -f "$ACME_HOME/acme.sh" ]]; then
         ln -sf "$ACME_HOME/acme.sh" /usr/local/bin/acme.sh
         # 添加到PATH
-        if ! echo "$PATH" | grep -q "/usr/local/bin"; then
+        if ! grep -q "/usr/local/bin" <<< "$PATH"; then
             export PATH="/usr/local/bin:$PATH"
         fi
         log "SUCCESS" "acme.sh 安装完成"
@@ -926,7 +928,7 @@ renew_certificate() {
     
     local renewal_output
     if renewal_output=$(acme.sh --renew --ecc -d "$DOMAIN" 2>&1); then
-        if ! echo "$renewal_output" | grep -qi "skip"; then
+        if ! grep -qi "skip" <<< "$renewal_output"; then
             log "SUCCESS" "证书续期成功"
             return 0
         fi
@@ -943,7 +945,7 @@ renew_certificate() {
         fi
     else
         # 检查是否需要手动DNS验证
-        if echo "$renewal_output" | grep -q "dns manual mode" || [[ "$DOMAIN" == \*.* ]]; then
+        if grep -q "dns manual mode" <<< "$renewal_output" || [[ "$DOMAIN" == \*.* ]]; then
             log "INFO" "需要手动DNS验证进行续期"
             
             # 检查证书配置

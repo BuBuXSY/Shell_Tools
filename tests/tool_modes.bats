@@ -150,6 +150,9 @@ nginx_test_locales() {
             printf "#!/bin/bash\nexit 1\n" > "$BUILD_DIR/nginx-test/objs/nginx"
             chmod +x "$BUILD_DIR/nginx-test/configure" "$BUILD_DIR/nginx-test/objs/nginx"
             get_cpu_flags() { :; }
+            cmake() { return 0; }
+            WITH_NJS=0
+            assert_nginx_build() { return 0; }
             failure="$3"
             make() { [[ "$failure" == precheck && "$1" == -j* ]]; }
             backup_nginx() { echo "unexpected backup"; }

@@ -4,8 +4,10 @@
 # Copyright (c) 2025 BuBuXSY
 # See LICENSE for full text.
 # ====================================================
-# 🧰 Shell_Tools 交互式工具台脚本 🧪
+# 🍱 ShellBento 交互式工具台脚本 🧪
 # 功能：集中浏览、配置并运行仓库中的运维脚本
+# 🍱 项目：ShellBento
+# 🧭 使用边界：识别平台并筛选工具；--doctor 不执行工具，--run 会传递参数。
 # By: BuBuXSY
 # Version: 2026-09-29
 # ====================================================
@@ -48,17 +50,23 @@ LABELS=(
 
 usage() {
     cat <<'EOF'
-🧰 Shell_Tools 工具台
+🍱 ShellBento · 终端运维工具箱
 
 用法:
   ./shell_tools.sh                    打开交互式工具台（需要终端）
-  ./shell_tools.sh --list             列出全部工具
+  ./shell_tools.sh --platform         输出检测到的平台
+  ./shell_tools.sh --list             列出全部已登记工具
+  ./shell_tools.sh --list --available 只列出当前平台支持的工具
+  ./shell_tools.sh --diagnose         自动选择当前平台的只读诊断
+  ./shell_tools.sh --doctor [SCRIPT]  检查工具的平台、文件与基础依赖
+  ./shell_tools.sh --optimize         读取本机配置并列优化计划
+  ./shell_tools.sh --setup-terminal   可选新机终端配置向导
   ./shell_tools.sh --dashboard [--format text|json|markdown]  查看健康总览
   ./shell_tools.sh --watch [秒数]                实时刷新仪表盘
   ./shell_tools.sh --run SCRIPT -- [ARGS...]
   ./shell_tools.sh --help
 
---run 直接传递参数给指定脚本，适合自动化；只接受本仓库登记的脚本名。
+--run 只接受本仓库登记且适配当前平台的脚本名；参数原样传递。
 EOF
 }
 
@@ -73,9 +81,49 @@ find_script() {
     return 1
 }
 
+# Keep detection separate from dispatch so release-file and kernel variants
+# can be tested without changing host files.
+classify_platform() {
+    case "$1" in
+        Darwin) printf 'macos\n' ;;
+        Linux)
+            if [[ -f "$3/openwrt_release" ]] ||
+                grep -Eq '^ID=("openwrt"|openwrt)$' "$3/os-release" 2>/dev/null; then
+                printf 'openwrt\n'
+            else
+                case "$2" in
+                    *[Mm]icrosoft*|*[Ww][Ss][Ll]*) printf 'wsl\n' ;;
+                    *) printf 'linux\n' ;;
+                esac
+            fi ;;
+        MINGW*|MSYS*|CYGWIN*) printf 'windows\n' ;;
+        *) printf 'unknown\n' ;;
+    esac
+}
+
+detect_platform() {
+    local os kernel=''
+    os=$(uname -s 2>/dev/null || true)
+    if [[ "$os" == Linux ]]; then kernel=$(uname -r 2>/dev/null || true); fi
+    classify_platform "$os" "$kernel" /etc
+}
+
+supports_tool() {
+    case "$1:$2" in
+        *:platform_check.sh|linux:*) return 0 ;;
+        macos:system_health_snapshot.sh|openwrt:system_health_snapshot.sh|wsl:system_health_snapshot.sh) return 0 ;;
+        macos:disk_usage_analyzer.sh|macos:ssl_cert_monitor.sh|macos:cleanup_junk.sh) return 0 ;;
+        openwrt:router_diagnostics.sh|openwrt:update_frp.sh|openwrt:cleanup_junk.sh) return 0 ;;
+        macos:enhanced-doh-test.sh|openwrt:enhanced-doh-test.sh|wsl:enhanced-doh-test.sh) return 0 ;;
+        macos:shell_tools_lint.sh|wsl:shell_tools_lint.sh|wsl:disk_usage_analyzer.sh) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
 list_scripts() {
-    local i
+    local platform=${1:-} i
     for i in "${!SCRIPTS[@]}"; do
+        if [[ -n "$platform" ]] && ! supports_tool "$platform" "${SCRIPTS[$i]}"; then continue; fi
         printf '%s\t%s\t%s\t%s\n' "${CATEGORIES[$i]}" "${RISKS[$i]}" "${SCRIPTS[$i]}" "${LABELS[$i]}"
     done
 }
@@ -133,8 +181,8 @@ dashboard() {
         printf '| 指标 | 当前值 |\n| --- | --- |\n| 健康评分 | %s |\n| 负载 | %s |\n| 可用内存 | %s |\n| 根分区 | %s |\n| 内核 | `%s` |\n| 工具模块 | %s |\n' \
             "$score" "$display_load" "$mem_label" "$disk" "${kernel:-未知}" "${#SCRIPTS[@]}"
     else
-        printf '\n%sShell_Tools 超级运维控制台%s\n' "$ST_UI_CYAN$ST_UI_BOLD" "$ST_UI_RESET"
-        printf '负载 %s  可用内存 %s  根分区 %s\n内核 %s\n健康评分 %s  工具模块 %s 个\n' \
+        printf '\n%s🍱 ShellBento · 健康仪表盘%s\n' "$ST_UI_CYAN$ST_UI_BOLD" "$ST_UI_RESET"
+        printf '📈 负载 %s  💾 可用内存 %s  💽 根分区 %s\n⚙️  内核 %s\n💚 健康评分 %s  🧰 工具模块 %s 个\n' \
             "$display_load" "$mem_label" "$disk" "${kernel:-未知}" "$score" "${#SCRIPTS[@]}"
     fi
 }
@@ -241,7 +289,7 @@ script_shell() {
 run_selected() {
     local i=$1 mode answer status
     printf '\n%s%s%s\n' "$ST_UI_BOLD" "${LABELS[$i]}" "$ST_UI_RESET"
-    printf '1) 默认运行   2) 自定义参数   3) 查看帮助   0) 返回\n'
+    printf '▶️  1 默认运行    🎛️  2 自定义参数    📖 3 查看帮助    ↩️  0 返回\n'
     read -r -p '选择: ' mode || return 0
     case "$mode" in
         0) return 0 ;;
@@ -260,11 +308,11 @@ run_selected() {
         esac
     fi
     if [[ ! -x "${CMD[0]}" ]]; then CMD=("$(script_shell "${CMD[0]}")" "${CMD[@]}"); fi
-    printf '命令: '
+    printf '👀 命令预览: '
     printf '%q ' env ${ENV_ARGS[@]+"${ENV_ARGS[@]}"} "${CMD[@]}"
     printf '\n'
     if [[ "${RISKS[$i]}" == change ]]; then
-        read -r -p '此操作会修改系统或文件，确认运行？[y/N] ' answer || return 0
+        read -r -p '⚠️  此操作会修改系统或文件，确认运行？[y/N] ' answer || return 0
         [[ "$answer" == y || "$answer" == Y ]] || return 0
     fi
     status=0
@@ -273,32 +321,72 @@ run_selected() {
     read -r -p '按 Enter 返回工具台...' answer || true
 }
 
+platform_label() {
+    case "$1" in
+        linux) printf '🐧 Linux' ;;
+        openwrt) printf '📡 OpenWrt' ;;
+        macos) printf '🍎 macOS' ;;
+        wsl) printf '🪟 WSL' ;;
+        windows) printf '🪟 Windows' ;;
+        *) printf '🧭 未知平台' ;;
+    esac
+}
+
+category_label() {
+    case "$1" in
+        system) printf '⚙️  系统' ;;
+        network) printf '🌐 网络 / DNS' ;;
+        inspect) printf '🔎 巡检' ;;
+        *) printf '🧰 全部' ;;
+    esac
+}
+
 interactive_menu() {
-    local filter=all input i count visible=()
+    local platform=$1 filter=all input i count visible=()
     if [[ ! -t 0 || ! -t 1 ]]; then
         printf '交互式工具台需要终端；自动化可使用 --list 或 --run。\n' >&2
         return 2
     fi
     while :; do
-        dashboard
-        printf '\n%s%sShell_Tools 工具台%s  分类: %s\n' "$ST_UI_CYAN" "$ST_UI_BOLD" "$ST_UI_RESET" "$filter"
+        case "$platform" in linux|openwrt|macos|wsl) dashboard ;; esac
+        printf '\n%s%s🍱 ShellBento · 终端运维工具箱%s\n' "$ST_UI_CYAN" "$ST_UI_BOLD" "$ST_UI_RESET"
+        printf '📍 平台：%s   ·   分类：%s\n' "$(platform_label "$platform")" "$(category_label "$filter")"
         printf '序号  类型  工具 / 脚本\n'
         visible=()
         count=0
         for i in "${!SCRIPTS[@]}"; do
             [[ "$filter" == all || "${CATEGORIES[$i]}" == "$filter" ]] || continue
+            supports_tool "$platform" "${SCRIPTS[$i]}" || continue
             visible+=("$i")
             count=$((count + 1))
             if [[ "${RISKS[$i]}" == change ]]; then
-                printf '%2d    %s修改%s  %s · %s\n' "$count" "$ST_UI_RED" "$ST_UI_RESET" "${LABELS[$i]}" "${SCRIPTS[$i]}"
+                printf '%2d    %s⚠️  修改%s  %s · %s\n' "$count" "$ST_UI_RED" "$ST_UI_RESET" "${LABELS[$i]}" "${SCRIPTS[$i]}"
             else
-                printf '%2d    %s只读%s  %s · %s\n' "$count" "$ST_UI_GREEN" "$ST_UI_RESET" "${LABELS[$i]}" "${SCRIPTS[$i]}"
+                printf '%2d    %s👁 只读%s  %s · %s\n' "$count" "$ST_UI_GREEN" "$ST_UI_RESET" "${LABELS[$i]}" "${SCRIPTS[$i]}"
             fi
         done
-        printf '\n分类: a 全部 | s 系统 | n 网络/DNS | i 只读巡检 | q 退出\n'
+        if (( count == 0 )); then printf '这一类没有适配当前平台的工具。\n'; fi
+        printf '\n🧰 a 全部   ⚙️  s 系统   🌐 n 网络 / DNS   🔎 i 巡检\n🩺 d 运行前检查   🧭 o 自适应优化   🚪 q 退出\n'
+        case "$platform" in linux|macos|wsl) printf '✨ t 新机终端向导（可选）\n' ;; esac
         read -r -p '选择序号或分类: ' input || return 0
         case "$input" in
             q|Q) return 0 ;;
+            o|O)
+                bash "$SCRIPT_DIR/lib/adaptive_optimize.sh" "$platform" || true
+                read -r -p '↩️  按 Enter 返回工具台...' input || return 0
+                continue ;;
+            d|D)
+                doctor_report "$platform"
+                read -r -p '↩️  按 Enter 返回工具台...' input || return 0
+                continue ;;
+
+            t|T)
+                case "$platform" in
+                    linux|macos|wsl)
+                        bash "$SCRIPT_DIR/lib/terminal_setup.sh" || printf '终端向导未全部完成，请查看上面的提示。\n' >&2
+                        read -r -p '按 Enter 返回工具台...' input || return 0
+                        continue ;;
+                esac ;;
             a|A) filter=all; continue ;;
             s|S) filter=system; continue ;;
             n|N) filter=network; continue ;;
@@ -312,8 +400,119 @@ interactive_menu() {
     done
 }
 
+doctor_has() { command -v "$1" >/dev/null 2>&1; }
+
+doctor_groups() {
+    # A slash separates interchangeable commands in the same requirement.
+    # Only list dependencies exercised by the normal action, not every option.
+    case "$2" in
+        Auto_Upgrade_Nginx.sh) printf '%s\n' systemctl mktemp curl timeout awk grep sort tail id getent find ;;
+        kernel_optimization.sh) printf '%s\n' awk sysctl nproc grep sed mktemp uname ;;
+        install_cert.sh) printf '%s\n' curl openssl tar sha256sum mktemp awk grep dig/nslookup ;;
+        update_Country.sh) printf '%s\n' curl sha256sum awk grep sed tail wc mktemp install flock cp mv ;;
+        ssl_cert_monitor.sh) printf '%s\n' openssl date find awk sed mktemp ;;
+        nginx_access_analyzer.sh) printf '%s\n' tail awk sort head grep sed tee date tr perl ;;
+        system_config_backup.sh) printf '%s\n' mkdir mktemp cp tar find dirname date hostname readlink ln ;;
+        update_frp.sh)
+            if [[ "$1" == openwrt ]]; then printf '%s\n' curl/wget/uclient-fetch
+            else printf '%s\n' curl/wget; fi
+            ;;
+        enhanced-doh-test.sh) printf '%s\n' q/curl ;;
+        router_diagnostics.sh) printf '%s\n' ip sysctl ;;
+        system_health_snapshot.sh)
+            printf '%s\n' awk df date
+            if [[ "$1" == macos ]]; then printf '%s\n' sysctl vm_stat; fi
+            ;;
+        disk_usage_analyzer.sh) printf '%s\n' find awk sort du df ;;
+        platform_check.sh) printf '%s\n' uname ;;
+        shell_tools_lint.sh) printf '%s\n' grep sed ;;
+    esac
+}
+
+doctor_action_hint() {
+    case "$1" in
+        linux|wsl) printf '用发行版包管理器查询对应软件包；命令名不一定等于包名。\n' ;;
+        macos) printf '可在 Homebrew 中查找对应工具；先确认所需版本和选项。\n' ;;
+        openwrt) printf '用本机的 apk 或 opkg 查询对应软件包；先确认可用存储。\n' ;;
+        *) printf '请核对平台支持与 Bash 环境。\n' ;;
+    esac
+}
+
+doctor_tool() {
+    local platform=$1 name=$2 dependency bin missing='' shell checked=0 available
+    local alternatives=()
+    if ! supports_tool "$platform" "$name"; then
+        printf '未启用\t%s\t当前平台未登记支持\n' "$name"
+        return 1
+    fi
+    if [[ ! -f "$SCRIPT_DIR/$name" || ! -r "$SCRIPT_DIR/$name" ]]; then
+        printf '文件缺失或不可读\t%s\t请检查仓库副本\n' "$name"
+        return 1
+    fi
+    shell=$(script_shell "$name")
+    if ! doctor_has "$shell"; then missing=$shell; fi
+    while IFS= read -r dependency; do
+        [[ -n "$dependency" ]] || continue
+        checked=1
+        available=0
+        IFS=/ read -r -a alternatives <<< "$dependency"
+        for bin in "${alternatives[@]}"; do
+            if doctor_has "$bin"; then available=1; break; fi
+        done
+        if [[ "$available" -eq 0 ]]; then missing="${missing:+$missing, }$dependency"; fi
+    done < <(doctor_groups "$platform" "$name")
+    if [[ -n "$missing" ]]; then
+        printf '缺少依赖\t%s\t%s\n' "$name" "$missing"
+        return 1
+    fi
+    if [[ "$checked" -eq 0 ]]; then
+        printf '部分检查\t%s\t只检查了文件和解释器\n' "$name"
+    else
+        printf '基础检查通过\t%s\t常用命令可用\n' "$name"
+    fi
+}
+
+doctor_report() {
+    local platform=$1 wanted=${2:-} i result=0
+    if [[ -n "$wanted" ]] && ! find_script "$wanted" >/dev/null; then
+        printf '未知脚本: %s\n' "$wanted" >&2
+        return 2
+    fi
+    printf '🩺 ShellBento · 运行前检查 | 平台: %s\n' "$platform"
+    printf '状态\t工具\t详情\n'
+    for i in "${!SCRIPTS[@]}"; do
+        [[ -z "$wanted" || "${SCRIPTS[$i]}" == "$wanted" ]] || continue
+        doctor_tool "$platform" "${SCRIPTS[$i]}" || result=1
+    done
+    printf '\n只检查脚本文件、解释器和常用命令；不运行脚本，不安装依赖。\n'
+    printf '权限、命令版本、服务状态和参数专属依赖需按实际操作核对。\n'
+    if [[ "$result" -ne 0 ]]; then doctor_action_hint "$platform"; fi
+    if [[ -n "$wanted" ]]; then return "$result"; fi
+    return 0
+}
+
+diagnostic_script() {
+    case "$1" in
+        linux|macos|wsl) printf 'system_health_snapshot.sh\n' ;;
+        openwrt) printf 'router_diagnostics.sh\n' ;;
+        *) printf 'platform_check.sh\n' ;;
+    esac
+}
+
+dispatch_tool() {
+    local platform=$1 name=$2
+    shift 2
+    if ! supports_tool "$platform" "$name"; then
+        printf '当前平台 (%s) 未启用工具 %s；可用工具请查看 --list --available。\n' "$platform" "$name" >&2
+        return 2
+    fi
+    local script="$SCRIPT_DIR/$name"
+    if [[ -x "$script" ]]; then exec "$script" "$@"; fi
+    exec "$(script_shell "$script")" "$script" "$@"
+}
+
 main() {
-    local index dashboard_format=text
+    local index platform dashboard_format=text
     local script_count=${#SCRIPTS[@]} registry_count
     for registry_count in "${#CATEGORIES[@]}" "${#RISKS[@]}" "${#LABELS[@]}"; do
         if (( script_count != registry_count )); then
@@ -321,10 +520,33 @@ main() {
             return 1
         fi
     done
+    platform=$(detect_platform)
     case "${1:-}" in
-        '') interactive_menu ;;
+        '') interactive_menu "$platform" ;;
         -h|--help) [[ $# -eq 1 ]] || return 2; usage ;;
-        --list) [[ $# -eq 1 ]] || return 2; list_scripts ;;
+        --platform) [[ $# -eq 1 ]] || return 2; printf '%s\n' "$platform" ;;
+        --list)
+            if [[ $# -eq 1 ]]; then list_scripts
+            elif [[ $# -eq 2 && "$2" == --available ]]; then list_scripts "$platform"
+            else usage >&2; return 2
+            fi ;;
+        --setup-terminal)
+            shift
+            case "$platform" in
+                linux|macos|wsl) exec bash "$SCRIPT_DIR/lib/terminal_setup.sh" "$@" ;;
+                windows) printf 'Windows 原生终端请用 PowerShell 运行 .\\setup_terminal.ps1。\n'; return 2 ;;
+                *) printf '当前平台未启用终端向导：%s\n' "$platform" >&2; return 2 ;;
+            esac ;;
+        --optimize)
+            shift
+            exec bash "$SCRIPT_DIR/lib/adaptive_optimize.sh" "$platform" "$@" ;;
+        --doctor)
+            if [[ $# -gt 2 || ( $# -eq 2 && -z "$2" ) ]]; then usage >&2; return 2; fi
+            doctor_report "$platform" "${2:-}" ;;
+        --diagnose)
+            shift
+            [[ "${1:-}" != -- ]] || shift
+            dispatch_tool "$platform" "$(diagnostic_script "$platform")" "$@" ;;
         --dashboard)
             [[ $# -le 3 ]] || { usage >&2; return 2; }
             if [[ "${2:-}" == --format ]]; then
@@ -344,9 +566,7 @@ main() {
             index=$(find_script "$2") || { printf '未知脚本: %s\n' "$2" >&2; return 2; }
             shift 2
             [[ "${1:-}" != -- ]] || shift
-            local script="$SCRIPT_DIR/${SCRIPTS[$index]}"
-            if [[ -x "$script" ]]; then exec "$script" "$@"; fi
-            exec "$(script_shell "$script")" "$script" "$@" ;;
+            dispatch_tool "$platform" "${SCRIPTS[$index]}" "$@" ;;
         *) usage >&2; return 2 ;;
     esac
 }

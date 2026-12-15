@@ -24,6 +24,8 @@
 # ====================================================
 # 🛡️ 服务器安全巡检脚本
 # 功能：只读检查 SSH、防火墙、开放端口、特权用户、登录失败记录等常见风险点
+# 🍱 项目：ShellBento
+# 🧭 使用边界：仅本机只读巡检；建议需要由管理员结合实际配置复核。
 # By: BuBuXSY
 # Version: 2026-07-11
 # ====================================================
@@ -289,7 +291,7 @@ check_firewall() {
         found=1
         if output=$(ufw status verbose 2>/dev/null); then
             printf '%s\n' "$output" | sed 's/^/   /'
-            if printf '%s\n' "$output" | grep -Eqi '^Status:[[:space:]]+active'; then
+            if grep -Eqi '^Status:[[:space:]]+active' <<< "$output"; then
                 ok "ufw 正在运行"
             else
                 warn "ufw 未启用"

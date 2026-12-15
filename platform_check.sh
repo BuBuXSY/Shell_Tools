@@ -4,8 +4,10 @@
 # Copyright (c) 2025 BuBuXSY
 # See LICENSE for full text.
 # ====================================================
-# 🧭🚀 Shell_Tools 平台适配检查
+# 🧭🚀 ShellBento 平台适配检查
 # 功能：识别 Linux、macOS、OpenWrt 的运行能力并给出工具兼容提示
+# 🍱 项目：ShellBento
+# 🧭 使用边界：只读平台探针；列出的命令可用性不等于服务已启动或配置正确。
 # By: BuBuXSY
 # Version: 2026-09-29
 # ====================================================

@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# 🩹 Shell_Tools 故障自愈助手脚本工具
+# 🩹 ShellBento 故障自愈助手脚本工具
 # 功能：诊断常见资源故障并生成安全修复建议
+# 🍱 项目：ShellBento
+# 🧭 使用边界：只给修复计划和建议，不替你执行修复命令。
 # By: BuBuXSY
 # Version: 2026-09-30
 set -euo pipefail

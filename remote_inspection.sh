@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# 🌐 Shell_Tools 远程巡检中心脚本工具
+# 🌐 ShellBento 远程巡检中心脚本工具
 # 功能：通过 SSH 批量执行只读健康巡检
+# 🍱 项目：ShellBento
+# 🧭 使用边界：先用 --plan；实际巡检会连接用户指定的 SSH 主机并读取健康数据。
 # By: BuBuXSY
 # Version: 2026-09-30
 set -euo pipefail

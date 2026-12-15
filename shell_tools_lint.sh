@@ -22,8 +22,10 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 # SOFTWARE.
 # ====================================================
-# 🧪 Shell_Tools 仓库自检脚本
+# 🧪 ShellBento 仓库自检脚本
 # 功能：检查 shell 语法、脚本头部规范、emoji / 色彩输出和可执行权限
+# 🍱 项目：ShellBento
+# 🧭 使用边界：默认执行本地自检；--static-only 跳过行为和 userscript 冒烟测试。
 # By: BuBuXSY
 # Version: 2026-07-11
 # ====================================================
@@ -50,14 +52,14 @@ log_error() { echo -e "${RED}❌ $1${RESET}"; }
 banner() {
     echo -e "${CYAN}"
     echo "╔══════════════════════════════════════════════╗"
-    echo "║        🧪 Shell_Tools 仓库自检               ║"
+    echo "║        🧪 ShellBento 仓库自检               ║"
     echo "╚══════════════════════════════════════════════╝"
     echo -e "${RESET}"
 }
 
 usage() {
     cat <<EOF
-🧪 Shell_Tools 仓库自检
+🧪 ShellBento 仓库自检
 
 用法:
   ./shell_tools_lint.sh
@@ -99,6 +101,9 @@ validate_args() {
 fail() {
     FAILED=$((FAILED + 1))
     log_error "$1"
+    if [[ -n "${GITHUB_ACTIONS:-}" ]]; then
+        printf '::error::%s\n' "$1"
+    fi
 }
 
 check_shell_syntax() {
@@ -209,6 +214,20 @@ check_userscript_smoke() {
     fi
 }
 
+check_powershell_smoke() {
+    local test_file="$SCRIPT_DIR/tests/adaptive_windows_smoke.ps1"
+    [[ -f "$test_file" ]] || return 0
+    if ! command -v pwsh >/dev/null 2>&1; then
+        log_warn "未安装 pwsh，跳过 Windows 优化器的模拟测试"
+        return 0
+    fi
+    if POWERSHELL_TELEMETRY_OPTOUT=1 pwsh -NoLogo -NoProfile -NonInteractive -File "$test_file"; then
+        log_ok "Windows 优化器模拟测试通过"
+    else
+        fail "Windows 优化器模拟测试失败"
+    fi
+}
+
 check_shell_behavior() {
     local test_files=()
     shopt -s nullglob
@@ -221,25 +240,46 @@ check_shell_behavior() {
         return 0
     fi
 
-    if bats "${test_files[@]}"; then
+    local bats_output
+    if bats_output=$(bats --print-output-on-failure "${test_files[@]}" 2>&1); then
+        printf '%s\n' "$bats_output"
         log_ok "Shell 行为测试通过"
     else
+        printf '%s\n' "$bats_output"
+        if [[ -n "${GITHUB_ACTIONS:-}" ]]; then
+            printf '%s\n' "$bats_output" | grep -E '^(not ok|#)' | head -20 | while IFS= read -r line; do
+                printf '::error::bats: %s\n' "${line//%/%25}"
+            done
+        fi
         fail "Shell 行为测试失败"
     fi
 }
 
 check_readme_inventory() {
-    local readme="$SCRIPT_DIR/README.md"
-    local file name
+    local expected_count="$1"
+    shift
+    local readme badge_label badge_count file name
 
-    if [[ ! -f "$readme" ]]; then
-        fail "缺少 README.md"
-        return
-    fi
-    for file in "$@"; do
-        name=${file##*/}
-        grep -Fq "\`$name\`" "$readme" \
-            || fail "README.md 未登记工具：$name"
+    for readme in README.md README.en.md; do
+        if [[ ! -f "$SCRIPT_DIR/$readme" ]]; then
+            fail "缺少 $readme"
+            continue
+        fi
+
+        case "$readme" in
+            README.md) badge_label='工具数量' ;;
+            README.en.md) badge_label='tools' ;;
+        esac
+        badge_count=$(sed -nE 's|^\[!\[Tools\]\(https://img\.shields\.io/badge/'"$badge_label"'-([0-9]+)-[^)]+\)\].*$|\1|p' "$SCRIPT_DIR/$readme")
+        if [[ "$badge_count" != "$expected_count" ]]; then
+            fail "$readme 工具数量徽章应为 ${expected_count}（实际：${badge_count:-缺少}）"
+        fi
+
+        for file in "$@"; do
+            name=${file##*/}
+            grep -Fq "\`$name\`" "$SCRIPT_DIR/$readme" \
+                || fail "$readme 未登记工具：$name"
+        done
     done
 }
 
@@ -285,11 +325,12 @@ main() {
 
     if [[ "$STATIC_ONLY" -eq 0 ]]; then
         check_userscript_smoke
+        check_powershell_smoke
         check_shell_behavior
     else
         log_info "🔎 静态检查模式：跳过行为测试和 userscript 冒烟测试"
     fi
-    check_readme_inventory "${shell_files[@]}" "${userscript_files[@]}" "${config_files[@]}"
+    check_readme_inventory "${#shell_files[@]}" "${shell_files[@]}" "${userscript_files[@]}" "${config_files[@]}"
 
     if [[ "$CHECKED" -eq 0 ]]; then
         fail "仓库目录中没有可检查的 .sh 或 .user.js 文件：$SCRIPT_DIR"

@@ -23,8 +23,10 @@
 # SOFTWARE.
 # ====================================================
 # 🧠 MOSDNS 重复域名监控辅助脚本
-# 功能: 监控mosdns查询日志，检测重复域名并生成，最后会添加在规则里面辅助减少mosdns对重复域名的查询，重复次数很多的域名服务器直接TTL最大。
+# 功能: 从 mosdns 查询日志统计重复域名，并按配置生成规则与历史；不擅自修改 mosdns 的 TTL。
 # 依赖: mosdns 日志文件
+# 🍱 项目：ShellBento
+# 🧭 使用边界：读取 mosdns 日志；正式运行会按配置更新规则文件和历史，不会清空源日志。
 # By: BuBuXSY
 # Version: 2026-07-11
 # ====================================================
@@ -321,6 +323,8 @@ check_prerequisites() {
         fi
         LOCK_MODE='flock'
     else
+        # 配置可能覆盖 LOCK_FILE，mkdir 回退锁目录需按最终值重算
+        LOCK_DIR="${LOCK_FILE}.d"
         ensure_parent_directory "$LOCK_DIR"
         if ! mkdir "$LOCK_DIR" 2>/dev/null; then
             log_warn "已有 DNS 监控任务运行，退出以避免并发覆盖"
