@@ -12,14 +12,16 @@
 
 ## 📦 统一下载入口
 
-适合 Linux、macOS 和 WSL；OpenWrt 需已有 Bash 与 Git。先下载查看，`--apply` 才把工具台装进用户目录；已有目录不会被覆盖。它不会提权、安装系统软件或改 shell 配置。
+适合 Linux、macOS、WSL 与 OpenWrt。入口可用 `sh` 启动。先显示包管理器与缺项，`--apply` 才检出工具台；缺 Git / Bash 时，须再加 `--install-deps` 才从本机已有源补齐，交互终端会再确认。不添加软件源，不改 shell 配置，也不覆盖已有目录。
 
 ```bash
 curl -fsSLo install-shellbento.sh https://raw.githubusercontent.com/BuBuXSY/ShellBento/main/install.sh
 less install-shellbento.sh
-bash install-shellbento.sh --channel preview                  # 只读计划，不联网
-bash install-shellbento.sh --channel preview --apply --open   # 检出预览版，再打开菜单
+sh install-shellbento.sh --channel preview                  # 只读计划，不联网
+sh install-shellbento.sh --channel preview --apply --open   # 检出预览版，再打开菜单
 ```
+
+缺 Git / Bash 时，在安装命令末尾加 `--install-deps`。普通电脑请以普通用户运行，只有装依赖时才会按需调用 sudo。只有 root 账号的 OpenWrt 需要明确加 `--allow-openwrt-root`。软件源不提供的包会报缺项，不自动换源。
 
 不带 `--channel preview` 时使用 `main`；`--open` 可省略。默认位置为 `~/.local/share/ShellBento`，可用 `--dir "$HOME/ShellBento"` 指定新目录。Windows 原生用 PowerShell，不使用 Bash 安装入口；预览版的 `setup_terminal.ps1` 可独立选择 Fastfetch / Oh My Posh。
 
