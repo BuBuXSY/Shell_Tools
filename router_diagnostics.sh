@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# 🛜 Shell_Tools 软路由诊断器脚本工具
+# 🛜 ShellBento 软路由诊断器脚本工具
 # 功能：检查转发、conntrack、默认路由与路径 MTU
+# 🍱 项目：ShellBento
+# 🧭 使用边界：只读检查本机网络栈；缺少接口或统计值时按不可用处理。
 # By: BuBuXSY
 # Version: 2026-09-30
 set -euo pipefail

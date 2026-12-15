@@ -2,10 +2,10 @@
 
 **One toolbox, served for your system.** 🩺 Check first, 👀 preview changes, and 🛡️ keep a rollback path where supported.
 
-> 🎯 **In one line**: 24 standalone Shell scripts for Linux / OpenWrt / macOS ops. Flagships: `kernel_optimization.sh` (BBR / sysctl tuning with `--plan` preview and transactional rollback — no more blind overwrites 🚫) and `Auto_Upgrade_Nginx.sh` (Nginx source builds with official signature verification 🔐 and automatic rollback on failure ↩️). Plus FRP 🚇, SSL certificates 🔒, health checks 🩺, DNS 🧠 and log analysis 📊.
+> 🎯 **In one line**: 25 Shell scripts including the installer for Linux / OpenWrt / macOS ops. Flagships: `kernel_optimization.sh` (BBR / sysctl tuning with `--plan` preview and transactional rollback — no more blind overwrites 🚫) and `Auto_Upgrade_Nginx.sh` (Nginx source builds with official signature verification 🔐 and automatic rollback on failure ↩️). Plus FRP 🚇, SSL certificates 🔒, health checks 🩺, DNS 🧠 and log analysis 📊.
 
-[![Shell Tools Lint](https://github.com/BuBuXSY/ShellBento/actions/workflows/shell-tools-lint.yml/badge.svg)](https://github.com/BuBuXSY/ShellBento/actions/workflows/shell-tools-lint.yml)
-[![Tools](https://img.shields.io/badge/tools-24-blue.svg)](README.en.md)
+[![ShellBento CI](https://github.com/BuBuXSY/ShellBento/actions/workflows/shell-tools-lint.yml/badge.svg)](https://github.com/BuBuXSY/ShellBento/actions/workflows/shell-tools-lint.yml)
+[![Tools](https://img.shields.io/badge/tools-25-blue.svg)](README.en.md)
 [![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20OpenWrt-green.svg)](README.en.md)
 [![License](https://img.shields.io/badge/license-MIT-orange.svg)](LICENSE)
 
@@ -14,6 +14,19 @@
 </p>
 
 🌐 [中文说明](README.md)
+
+## 📦 One download entry point
+
+Download and inspect first. Without `--apply`, the installer prints a plan without network or filesystem changes. Apply checks out Git into a new user directory; it never overwrites an existing directory, runs sudo, or changes shell profiles.
+
+```bash
+curl -fsSLo install-shellbento.sh https://raw.githubusercontent.com/BuBuXSY/ShellBento/main/install.sh
+less install-shellbento.sh
+bash install-shellbento.sh --channel preview                  # preview only
+bash install-shellbento.sh --channel preview --apply --open   # install and open
+```
+
+Without the preview channel, it uses `main`. The default location is `~/.local/share/ShellBento`; `--dir "$HOME/ShellBento"` selects a new location. Use Bash and Git on Linux, macOS, WSL, or OpenWrt. On native Windows, use the preview branch's PowerShell script instead.
 
 ## ⚡ Try it in one minute (read first, run second 👀)
 
@@ -33,8 +46,8 @@ bash system_health_snapshot.sh --format json
 Or grab everything and use the interactive toolbox 🧰:
 
 ```bash
-git clone https://github.com/BuBuXSY/ShellBento.git
-cd ShellBento && chmod +x ./*.sh
+git clone --branch p0-p1-positioning https://github.com/BuBuXSY/ShellBento.git
+cd ShellBento
 ./shell_tools.sh --dashboard
 ```
 
@@ -78,13 +91,14 @@ PowerShell execution policy and terminal fonts are not changed. Use WSL for Poke
 | ↩️ **Transactional rollback** | Downloads land in isolated temp dirs, staged then atomically swapped; failed Nginx / FRP starts restore the previous binary; kernel tuning writes backups + a runtime recovery script 💾 |
 | 👀 **Dry-run / `--plan` preview** | Write-capable scripts show the plan before touching your system: `kernel_optimization.sh --plan`, `Auto_Upgrade_Nginx.sh --plan`, `cleanup_junk.sh` previews by default 🧹 |
 
-## 🎪 Tool catalog (24 Shell scripts + 2 extras)
+## 🎪 Tool catalog (25 Shell scripts + the PowerShell wizard and extras)
 
 <details>
 <summary>🧰 Toolbox & self-check (4)</summary>
 
 | 🔧 File | 🎯 Purpose | ⚠️ Notes |
 | --- | --- | --- |
+| `install.sh` | 🍱 Installer | Preview by default; explicitly apply to clone into a new directory |
 | `shell_tools.sh` | 🧰 Interactive toolbox | Categories, health dashboard, parameter preview, change confirmation |
 | `shell_tools_lint.sh` | 🧪 Repository self-check | ShellCheck + userscript smoke test |
 | `platform_check.sh` | 🧭 Platform detection | Linux / macOS / OpenWrt, package & service managers |
@@ -141,6 +155,7 @@ PowerShell execution policy and terminal fonts are not changed. Use WSL for Poke
 
 | 🔧 File | 🎯 Purpose | ⚠️ Notes |
 | --- | --- | --- |
+| `setup_terminal.ps1` | 🪟 Windows terminal wizard | Preview Fastfetch / Oh My Posh; use `-Apply` to install |
 | `Mactype助手增强版 (Edge优化)-1.0.0.user.js` | ✨ Edge font rendering enhancer | Tampermonkey / Violentmonkey |
 | `VPS_nginx_CDN_伪装网址.conf` | 🧱 HTTPS camouflage & reverse-proxy template | Replace domain, cert and ports before use |
 

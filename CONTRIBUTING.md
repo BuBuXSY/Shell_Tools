@@ -1,4 +1,4 @@
-# Contributing to Shell_Tools
+# Contributing to ShellBento
 
 ## Scope
 

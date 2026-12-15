@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# 🚀 Shell_Tools 服务器性能基准测试脚本工具
+# 🚀 ShellBento 服务器性能基准测试脚本工具
 # 功能：CPU、内存、磁盘与网络能力的轻量只读基准
+# 🍱 项目：ShellBento
+# 🧭 使用边界：轻量采样，不修改系统设置；临时测量文件会在退出时移除。
 # By: BuBuXSY
 # Version: 2026-09-30
 set -euo pipefail

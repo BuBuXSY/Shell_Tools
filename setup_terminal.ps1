@@ -1,4 +1,5 @@
-# Shell_Tools optional Windows terminal setup. No execution policy changes.
+# ShellBento optional Windows terminal setup. No execution policy changes.
+# Keep the existing profile marker and theme file name for upgrade compatibility.
 [CmdletBinding()]
 param(
     [switch]$Fastfetch,

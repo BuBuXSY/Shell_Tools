@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### ✨ Added
 
+- Added a preview-first `install.sh` for installing the toolbox into a new user directory without sudo or shell profile changes.
+
 - Router diagnostics now classify risk and emit recommendations; remote inspection now supports per-host JSON records including connection failures.
 - Self-heal diagnostics now report severity, failed systemd service count, recommendations, and a JSON contract; server benchmarks now include a score and elapsed time.
 - Dashboard now supports Markdown output for README/status pages and an interactive `--watch` refresh mode while preserving JSON automation output.

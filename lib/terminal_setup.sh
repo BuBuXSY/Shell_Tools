@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Interactive opt-in bootstrap. No remote installer is executed by this script.
+# ShellBento optional terminal setup. Keep historical profile markers for upgrade compatibility. No remote installer is executed by this script.
 set -euo pipefail
 
 usage() {

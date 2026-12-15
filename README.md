@@ -2,10 +2,10 @@
 
 **一箱工具，按系统上桌。** 🩺 先体检，👀 再预览，🛡️ 可回滚的操作留好退路。
 
-> **一句话定位**：为 Linux / OpenWrt / macOS 准备的 24 个独立 Shell 运维脚本。旗舰是带 `--plan` 预览与事务回滚的内核调优 `kernel_optimization.sh`（BBR / sysctl 不再无脑覆盖），和验官方签名、失败自动回滚的 Nginx 源码编译升级 `Auto_Upgrade_Nginx.sh`；其余覆盖 FRP、SSL 证书、巡检、DNS 与日志分析。
+> **一句话定位**：ShellBento 把系统巡检、Nginx、证书、FRP、DNS 与日志分析放进同一个工具台。Linux、macOS、OpenWrt 和 WSL 按平台启用；涉及系统改动，请先看工具的预览与备份说明。
 
-[![Shell Tools Lint](https://github.com/BuBuXSY/ShellBento/actions/workflows/shell-tools-lint.yml/badge.svg)](https://github.com/BuBuXSY/ShellBento/actions/workflows/shell-tools-lint.yml)
-[![Tools](https://img.shields.io/badge/工具数量-24-blue.svg)](README.md)
+[![ShellBento CI](https://github.com/BuBuXSY/ShellBento/actions/workflows/shell-tools-lint.yml/badge.svg)](https://github.com/BuBuXSY/ShellBento/actions/workflows/shell-tools-lint.yml)
+[![Tools](https://img.shields.io/badge/工具数量-25-blue.svg)](README.md)
 [![Platform](https://img.shields.io/badge/平台-Linux%20%7C%20macOS%20%7C%20OpenWrt-green.svg)](README.md)
 [![License](https://img.shields.io/badge/许可证-MIT-orange.svg)](LICENSE)
 [![Security Policy](https://img.shields.io/badge/security-policy-brightgreen.svg)](SECURITY.md)
@@ -16,9 +16,22 @@
   <img src="assets/demo-terminal.svg" alt="ShellBento 终端演示：工具台仪表盘与 --plan 预览" width="100%" />
 </p>
 
-## ⚡ 一键试用（先看后跑）
+## 📦 统一下载入口
 
-每个脚本都能独立下载运行，不必 clone 整个仓库。本项目**不推荐 `curl | bash`**——先下载、看一遍、再执行：
+适合 Linux、macOS 和 WSL；OpenWrt 需已有 Bash 与 Git。先下载查看，`--apply` 才把工具台装进用户目录；已有目录不会被覆盖。它不会提权、安装系统软件或改 shell 配置。
+
+```bash
+curl -fsSLo install-shellbento.sh https://raw.githubusercontent.com/BuBuXSY/ShellBento/main/install.sh
+less install-shellbento.sh
+bash install-shellbento.sh --channel preview                  # 只读计划，不联网
+bash install-shellbento.sh --channel preview --apply --open   # 检出预览版，再打开菜单
+```
+
+不带 `--channel preview` 时使用 `main`；`--open` 可省略。默认位置为 `~/.local/share/ShellBento`，可用 `--dir "$HOME/ShellBento"` 指定新目录。Windows 原生用 PowerShell，不使用 Bash 安装入口；预览版的 `setup_terminal.ps1` 可独立选择 Fastfetch / Oh My Posh。
+
+## ⚡ 单个脚本试用（先看后跑）
+
+多数运维脚本能独立下载运行；工具台与新机向导建议检出完整仓库。本项目**不推荐 `curl | bash`**——先下载、看一遍、再执行：
 
 ```bash
 # 旗舰：内核调优，先预览计划，不写系统
@@ -31,11 +44,11 @@ curl -O https://raw.githubusercontent.com/BuBuXSY/ShellBento/main/system_health_
 bash system_health_snapshot.sh --format json
 ```
 
-或整仓使用交互式工具台：
+或直接检出预览分支使用交互式工具台：
 
 ```bash
-git clone https://github.com/BuBuXSY/ShellBento.git
-cd ShellBento && chmod +x ./*.sh
+git clone --branch p0-p1-positioning https://github.com/BuBuXSY/ShellBento.git
+cd ShellBento
 ./shell_tools.sh --dashboard
 ```
 
@@ -62,18 +75,19 @@ Windows 在 PowerShell 运行 `.\setup_terminal.ps1`，可勾选 WinGet 安装 F
 
 | 亮点 | 怎么做到的 |
 | --- | --- |
-| 🔐 **签名 / 哈希校验** | Nginx 源码验官方签名 + 固定指纹；acme.sh、OpenSSL、PCRE2、zlib 钉版本 + 固定 SHA-256；FRP 下载查官方 checksum 并防 tar 路径穿越。全仓零 `curl \| bash` |
+| 🔐 **签名 / 哈希校验** | Nginx 源码验官方签名 + 固定指纹；acme.sh、OpenSSL、PCRE2、zlib 钉版本 + 固定 SHA-256；FRP 下载查官方 checksum 并防 tar 路径穿越。安装入口先下载查看，再显式执行 |
 | ↩️ **事务回滚** | 下载进独立临时目录、暂存后原子替换；Nginx / FRP 启动失败恢复升级前二进制；内核调优生成备份与运行时恢复脚本 |
-| 👀 **dry-run / `--plan` 预览** | 写入类脚本先给计划再执行：`kernel_optimization.sh --plan`、`Auto_Upgrade_Nginx.sh --plan`、`cleanup_junk.sh` 默认只预览不删文件 |
+| 👀 **dry-run / `--plan` 预览** | 提供预览的写入类脚本包括：`kernel_optimization.sh --plan`、`Auto_Upgrade_Nginx.sh --plan`、`cleanup_junk.sh` 默认只预览不删文件 |
 
-## 🎪 工具总览（24 个 Shell 脚本 + 2 个附赠文件）
+## 🎪 工具总览（25 个 Shell 脚本 + PowerShell 向导与附赠文件）
 
 <details>
-<summary>🧰 工具台与自检（4）</summary>
+<summary>🧰 安装、工具台与自检（5）</summary>
 
 | 文件 | 用途 | 运行特性 |
 | --- | --- | --- |
-| `shell_tools.sh` | 统一交互式工具台 | 24 个 Shell 工具分类、健康仪表盘、参数预览、修改确认 |
+| `install.sh` | 🍱 用户目录安装入口 | 默认只预览；`--apply` 才检出仓库 |
+| `shell_tools.sh` | 统一交互式工具台 | 自动识别平台；最多 23 个注册工具、健康仪表盘、修改确认 |
 | `shell_tools_lint.sh` | 仓库脚本自检 | ShellCheck + userscript 冒烟测试 |
 | `platform_check.sh` | 平台适配检查 | 识别 Linux / macOS / OpenWrt、包管理器与服务管理器 |
 | `shell_security_scan.sh` | Shell 安全扫描 | 只读；危险模式提示 |
@@ -81,7 +95,7 @@ Windows 在 PowerShell 运行 `.\setup_terminal.ps1`，可勾选 WinGet 安装 F
 </details>
 
 <details>
-<summary>🔧 写入类运维（root，6）</summary>
+<summary>🔧 可写入的运维操作（6）</summary>
 
 | 文件 | 用途 | 运行特性 |
 | --- | --- | --- |
@@ -125,10 +139,11 @@ Windows 在 PowerShell 运行 `.\setup_terminal.ps1`，可勾选 WinGet 安装 F
 </details>
 
 <details>
-<summary>🧩 附赠（非 Shell，2）</summary>
+<summary>🧩 PowerShell 向导与附赠（3）</summary>
 
 | 文件 | 用途 | 运行特性 |
 | --- | --- | --- |
+| `setup_terminal.ps1` | 🪟 Windows 终端向导 | 预览 Fastfetch / Oh My Posh；`-Apply` 才安装 |
 | `Mactype助手增强版 (Edge优化)-1.0.0.user.js` | Edge 字体渲染增强 | Tampermonkey / Violentmonkey |
 | `VPS_nginx_CDN_伪装网址.conf` | HTTPS 伪装与反向代理模板 | 使用前替换域名、证书和端口 |
 
@@ -137,7 +152,7 @@ Windows 在 PowerShell 运行 `.\setup_terminal.ps1`，可勾选 WinGet 安装 F
 ## ⚡ 快速开始
 
 <p align="center">
-  <img src="assets/shell-tools-wave.svg" alt="Shell Tools animated terminal wave" width="100%" />
+  <img src="assets/shell-tools-wave.svg" alt="ShellBento animated terminal wave" width="100%" />
 </p>
 
 > ✨ **酷炫但不打扰自动化**：终端模式可以显示 spinner、步骤条和颜色；JSON/CSV、cron、管道输出保持干净，动画只写入 stderr。GitHub 会播放上方 SVG 的波形动画，旧版客户端仍可看到静态标题。
@@ -171,7 +186,7 @@ README 中的状态表可以随当前主机刷新，不需要手工改数字：
 > 💡 示例数值仅用于展示格式；执行命令即可获得当前机器的实时数据。
 
 ```bash
-git clone https://github.com/BuBuXSY/ShellBento.git
+git clone --branch p0-p1-positioning https://github.com/BuBuXSY/ShellBento.git
 cd ShellBento
 chmod +x ./*.sh
 ./shell_tools_lint.sh
@@ -334,19 +349,19 @@ LOG_FILE=/var/log/nginx/access.log WINDOW_MINUTES=60 BUCKET_MINUTES=15 ./nginx_a
 
 新增工具使用低噪声 NOC 风格状态标签。`COLOR_MODE=auto`（默认）仅在 stderr 为 TTY、未设置 `NO_COLOR` 且 `TERM` 不是 `dumb` 时启用 ANSI；`COLOR_MODE=never`（或支持的工具的 `--no-color`）始终禁用 ANSI；`COLOR_MODE=always` 始终启用 ANSI，并优先于 `NO_COLOR` 与 `TERM=dumb`。机器可读的 JSON / CSV 始终仅写入 stdout；人类状态信息写入 stderr。
 
-公共 UI 辅助库仅为可选展示层：所有工具保留独立可下载运行能力，库缺失时会安全降级，不会阻止只读功能运行。
+公共 UI 辅助库负责可选的展示效果；独立运维脚本在库缺失时通常可降级显示。统一入口的新机向导依赖 `lib/terminal_setup.sh`，请使用完整检出。
 
 ## 🧪 和同类 GitHub Shell 项目的差异
 
 参考 [testssl.sh](https://github.com/testssl/testssl.sh)（TLS 深度检测）、[Bash-it](https://github.com/Bash-it/bash-it)（Shell 扩展框架）和 [bashtop](https://github.com/aristocratos/bashtop)（Linux/macOS/FreeBSD 资源监控）的公开项目定位，本项目还需要持续补强的方向是：
 
 - 🧩 更完整的跨平台 CI：现有 GitHub Actions 在 Ubuntu 和 macOS 运行同一套自检；OpenWrt 的 procd/opkg 实机验证仍需补充，不能把 Linux 测试当作 OpenWrt 实测。
-- 📦 可安装分发：目前是可直接复制的独立脚本，后续可提供 Homebrew tap、OpenWrt package 和 release tarball。
+- 📦 分发：已提供只写用户目录的 Git 安装入口；Homebrew tap、OpenWrt package 和 release tarball 尚未发布。
 - 🔐 签名发布：下载校验已覆盖多个更新脚本，后续可增加 release checksum 签名和 SBOM。
 - 🧪 更广的行为矩阵：当前有 Bats、ShellCheck、userscript 冒烟测试，后续可为每个写入类脚本加入临时根目录事务测试。
-- 🧭 运行时诊断：新增 `platform_check.sh`，后续可把依赖缺失、权限、代理和服务管理器状态统一输出为 JSON。
+- 🧭 运行时诊断：`--doctor` 已检查平台、脚本和常用依赖；服务活性、权限与代理等高级检查暂未统一。
 
-这些项目提供了很好的参考：`testssl.sh` 强调跨平台和机器可读输出，`Bash-it` 强调模块化与可安装性，`bashtop` 强调 Linux/macOS/FreeBSD 兼容；Shell_Tools 当前定位则是安全的运维变更、巡检和更新闭环。
+这些项目提供了很好的参考：`testssl.sh` 强调跨平台和机器可读输出，`Bash-it` 强调模块化与可安装性，`bashtop` 强调 Linux/macOS/FreeBSD 兼容；ShellBento 当前定位则是安全的运维变更、巡检和更新闭环。
 
 ## ⚙️ 配置方式
 
@@ -463,7 +478,7 @@ GitHub Actions 会安装 Bats 与 ShellCheck 后执行同一套检查。未安�
 
 欢迎提交 bug 报告、兼容性修复和独立可复用的运维工具。提交前请阅读 [贡献指南](CONTRIBUTING.md)、[安全策略](SECURITY.md) 和 [变更日志](CHANGELOG.md)，并执行 `./shell_tools_lint.sh`。
 
-项目定位为安全、可审计、可独立执行的运维工具箱：新脚本应明确副作用、提供 `--help`、校验外部下载内容，并避免提交密钥、真实域名或机器配置。
+ShellBento 的贡献约定：新脚本应明确副作用、提供 `--help`、校验外部下载内容，并避免提交密钥、真实域名或机器配置。
 
 ## 🧭 兼容性
 

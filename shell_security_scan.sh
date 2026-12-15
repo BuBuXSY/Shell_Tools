@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# 🛡️ Shell_Tools Shell 安全扫描器脚本工具
+# 🛡️ ShellBento Shell 安全扫描器脚本工具
 # 功能：检查危险删除、动态执行与下载执行风险
+# 🍱 项目：ShellBento
+# 🧭 使用边界：静态匹配可疑写法，不执行分析的文件，也不能替代人工审查。
 # By: BuBuXSY
 # Version: 2026-09-30
 set -euo pipefail

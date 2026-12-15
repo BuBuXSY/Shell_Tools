@@ -24,6 +24,8 @@
 # ====================================================
 # 🌉 Nginx 编译安装脚本 v3.1
 # 支持最新主线版本 / 稳定版本
+# 🍱 项目：ShellBento
+# 🧭 使用边界：Linux/systemd；先用 --plan 查计划，正式执行前检查服务与站点兼容性。
 # By: BuBuXSY
 # Version: 2026-12-02 (v3.1)
 #
@@ -31,7 +33,7 @@
 #   1. 依赖版本升级：OpenSSL 3.5.7 -> 4.1.1（可 --openssl lts 回落 3.5.10）、
 #      PCRE2 10.47 -> 10.49、zlib 1.3.1 -> 1.4、ngx_brotli 跟随上游 2026-10。
 #   2. 新增静态模块：ngx_devel_kit、headers-more、set-misc、ngx_cache_purge、
-#      可选 njs（--njs）。中文字面收益见 README 段。
+#      v3.0 的 njs 为可选模块；v3.1 改为默认编入，见下方版本摘要。
 #   3. 新增 --with-http_degradation_module：可配置 sbrk 阈值，触发后返回 204 或关闭连接（444）。
 #   4. 移除 --with-mail/mail_ssl：本机配置无 mail 段，属于白送的攻击面。
 #   5. OpenSSL 版本可命令行指定（--openssl 4.1.1|3.5.10|...），自选版本的 commit 由 tag 现查，
@@ -46,7 +48,7 @@
 # v3.1 变更摘要（相对 v3.0）
 #   1. njs 改为默认编入（--no-njs 可关）。
 #   2. 砍掉无用的模块与指令：mail/mail_ssl、http_flv、http_mp4、
-#      http_autoindex、http_userid —— 只减攻击面与体积，不影响现有站点。
+#      http_autoindex、http_userid ；仍在使用相关指令的站点须先调整并验证配置。
 #   3. 指令集改为「按硬件自动选可移植基线」：x86_64 按 CPU 实测能力落到
 #      x86-64-v2/v3/v4，aarch64 用发行版默认基线，不再默认 -march=native。
 #      native 仍可用 NGINX_MARCH=native 显式打开。
@@ -1673,7 +1675,7 @@ cleanup() {
         echo -e "  4️⃣  检查内存余量 : free -h"
         echo -e "  5️⃣  回退 OpenSSL : $0 --openssl lts   （切到 LTS 分支 3.5.x 重编）"
         if [[ "$0" == /proc/self/fd/* || "$0" == /dev/fd/* ]]; then
-            echo -e "  6️⃣  开启调试模式 : DEBUG=1 bash <(curl -fsSL https://raw.githubusercontent.com/BuBuXSY/ShellBento/main/Auto_Upgrade_Nginx.sh)"
+            echo -e "  6️⃣  开启调试预览（先下载并检查文件）: DEBUG=1 bash ./Auto_Upgrade_Nginx.sh --plan"
         else
             echo -e "  6️⃣  开启调试模式 : DEBUG=1 bash $0"
         fi
