@@ -1,17 +1,35 @@
-# 🚀 Shell_Tools 脚本工具箱
+# 🍱 ShellBento · 终端运维工具箱
+
+**一箱工具，按系统上桌。**
 
 > 🎯 集中管理 Linux、macOS、OpenWrt 运维、网络诊断、Nginx、SSL、FRP、GeoIP 与浏览器字体工具。
 
-[![Shell Tools Lint](https://github.com/BuBuXSY/Shell_Tools/actions/workflows/shell-tools-lint.yml/badge.svg)](https://github.com/BuBuXSY/Shell_Tools/actions/workflows/shell-tools-lint.yml)
-[![Tools](https://img.shields.io/badge/工具数量-20-blue.svg)](README.md)
+[![ShellBento CI](https://github.com/BuBuXSY/ShellBento/actions/workflows/shell-tools-lint.yml/badge.svg)](https://github.com/BuBuXSY/ShellBento/actions/workflows/shell-tools-lint.yml)
+[![Tools](https://img.shields.io/badge/工具数量-25-blue.svg)](README.md)
 [![Platform](https://img.shields.io/badge/平台-Linux%20%7C%20macOS%20%7C%20OpenWrt-green.svg)](README.md)
 [![License](https://img.shields.io/badge/许可证-MIT-orange.svg)](LICENSE)
 [![Security Policy](https://img.shields.io/badge/security-policy-brightgreen.svg)](SECURITY.md)
+
+## 📦 统一下载入口
+
+适合 Linux、macOS 和 WSL；OpenWrt 需已有 Bash 与 Git。先下载查看，`--apply` 才把工具台装进用户目录；已有目录不会被覆盖。它不会提权、安装系统软件或改 shell 配置。
+
+```bash
+curl -fsSLo install-shellbento.sh https://raw.githubusercontent.com/BuBuXSY/ShellBento/main/install.sh
+less install-shellbento.sh
+bash install-shellbento.sh --channel preview                  # 只读计划，不联网
+bash install-shellbento.sh --channel preview --apply --open   # 检出预览版，再打开菜单
+```
+
+不带 `--channel preview` 时使用 `main`；`--open` 可省略。默认位置为 `~/.local/share/ShellBento`，可用 `--dir "$HOME/ShellBento"` 指定新目录。Windows 原生用 PowerShell，不使用 Bash 安装入口；预览版的 `setup_terminal.ps1` 可独立选择 Fastfetch / Oh My Posh。
+
+> 🧪 平台自动分流、`--doctor`、新机终端向导和新版界面在 [PR #3](https://github.com/BuBuXSY/ShellBento/pull/3) 预览；主分支的工具台不等于预览版。
 
 ## 🎪 工具总览
 
 | 🔧 文件 | 🎯 用途 | ⚠️ 运行特性 |
 | --- | --- | --- |
+| `install.sh` | 🍱 用户目录安装入口 | 默认只预览；`--apply` 才检出仓库 |
 | `shell_tools.sh` | 🧰 统一交互式工具台 | 23 个 Shell 工具分类、健康仪表盘、参数预览、修改确认 |
 | `server_benchmark.sh` | 🚀 性能基准测试 | 只读；text / JSON |
 | `router_diagnostics.sh` | 🛜 软路由诊断 | 只读；转发、conntrack、路由和 MTU |
@@ -42,7 +60,7 @@
 ## ⚡ 快速开始
 
 <p align="center">
-  <img src="assets/shell-tools-wave.svg" alt="Shell Tools animated terminal wave" width="100%" />
+  <img src="assets/shell-tools-wave.svg" alt="ShellBento animated terminal wave" width="100%" />
 </p>
 
 > ✨ **酷炫但不打扰自动化**：终端模式可以显示 spinner、步骤条和颜色；JSON/CSV、cron、管道输出保持干净，动画只写入 stderr。GitHub 会播放上方 SVG 的波形动画，旧版客户端仍可看到静态标题。
@@ -76,8 +94,8 @@ README 中的状态表可以随当前主机刷新，不需要手工改数字：
 > 💡 示例数值仅用于展示格式；执行命令即可获得当前机器的实时数据。
 
 ```bash
-git clone https://github.com/BuBuXSY/Shell_Tools.git
-cd Shell_Tools
+git clone https://github.com/BuBuXSY/ShellBento.git
+cd ShellBento
 chmod +x ./*.sh
 ./shell_tools_lint.sh
 ./platform_check.sh
@@ -242,7 +260,7 @@ LOG_FILE=/var/log/nginx/access.log WINDOW_MINUTES=60 BUCKET_MINUTES=15 ./nginx_a
 - 🧪 更广的行为矩阵：当前有 Bats、ShellCheck、userscript 冒烟测试，后续可为每个写入类脚本加入临时根目录事务测试。
 - 🧭 运行时诊断：新增 `platform_check.sh`，后续可把依赖缺失、权限、代理和服务管理器状态统一输出为 JSON。
 
-这些项目提供了很好的参考：`testssl.sh` 强调跨平台和机器可读输出，`Bash-it` 强调模块化与可安装性，`bashtop` 强调 Linux/macOS/FreeBSD 兼容；Shell_Tools 当前定位则是安全的运维变更、巡检和更新闭环。
+这些项目提供了很好的参考：`testssl.sh` 强调跨平台和机器可读输出，`Bash-it` 强调模块化与可安装性，`bashtop` 强调 Linux/macOS/FreeBSD 兼容；ShellBento 当前定位则是安全的运维变更、巡检和更新闭环。
 
 ## ⚙️ 配置方式
 
