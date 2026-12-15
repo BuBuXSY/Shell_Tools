@@ -4,7 +4,7 @@
 
 > **一句话定位**：为 Linux / OpenWrt / macOS 准备的 24 个独立 Shell 运维脚本。旗舰是带 `--plan` 预览与事务回滚的内核调优 `kernel_optimization.sh`（BBR / sysctl 不再无脑覆盖），和验官方签名、失败自动回滚的 Nginx 源码编译升级 `Auto_Upgrade_Nginx.sh`；其余覆盖 FRP、SSL 证书、巡检、DNS 与日志分析。
 
-[![Shell Tools Lint](https://github.com/BuBuXSY/Shell_Tools/actions/workflows/shell-tools-lint.yml/badge.svg)](https://github.com/BuBuXSY/Shell_Tools/actions/workflows/shell-tools-lint.yml)
+[![Shell Tools Lint](https://github.com/BuBuXSY/ShellBento/actions/workflows/shell-tools-lint.yml/badge.svg)](https://github.com/BuBuXSY/ShellBento/actions/workflows/shell-tools-lint.yml)
 [![Tools](https://img.shields.io/badge/工具数量-24-blue.svg)](README.md)
 [![Platform](https://img.shields.io/badge/平台-Linux%20%7C%20macOS%20%7C%20OpenWrt-green.svg)](README.md)
 [![License](https://img.shields.io/badge/许可证-MIT-orange.svg)](LICENSE)
@@ -22,20 +22,20 @@
 
 ```bash
 # 旗舰：内核调优，先预览计划，不写系统
-curl -O https://raw.githubusercontent.com/BuBuXSY/Shell_Tools/main/kernel_optimization.sh
+curl -O https://raw.githubusercontent.com/BuBuXSY/ShellBento/main/kernel_optimization.sh
 less kernel_optimization.sh
 bash kernel_optimization.sh --scene vps --plan
 
 # 只读巡检，零副作用
-curl -O https://raw.githubusercontent.com/BuBuXSY/Shell_Tools/main/system_health_snapshot.sh
+curl -O https://raw.githubusercontent.com/BuBuXSY/ShellBento/main/system_health_snapshot.sh
 bash system_health_snapshot.sh --format json
 ```
 
 或整仓使用交互式工具台：
 
 ```bash
-git clone https://github.com/BuBuXSY/Shell_Tools.git
-cd Shell_Tools && chmod +x ./*.sh
+git clone https://github.com/BuBuXSY/ShellBento.git
+cd ShellBento && chmod +x ./*.sh
 ./shell_tools.sh --dashboard
 ```
 
@@ -171,8 +171,8 @@ README 中的状态表可以随当前主机刷新，不需要手工改数字：
 > 💡 示例数值仅用于展示格式；执行命令即可获得当前机器的实时数据。
 
 ```bash
-git clone https://github.com/BuBuXSY/Shell_Tools.git
-cd Shell_Tools
+git clone https://github.com/BuBuXSY/ShellBento.git
+cd ShellBento
 chmod +x ./*.sh
 ./shell_tools_lint.sh
 ./platform_check.sh

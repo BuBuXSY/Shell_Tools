@@ -4,7 +4,7 @@
 
 > 🎯 **In one line**: 24 standalone Shell scripts for Linux / OpenWrt / macOS ops. Flagships: `kernel_optimization.sh` (BBR / sysctl tuning with `--plan` preview and transactional rollback — no more blind overwrites 🚫) and `Auto_Upgrade_Nginx.sh` (Nginx source builds with official signature verification 🔐 and automatic rollback on failure ↩️). Plus FRP 🚇, SSL certificates 🔒, health checks 🩺, DNS 🧠 and log analysis 📊.
 
-[![Shell Tools Lint](https://github.com/BuBuXSY/Shell_Tools/actions/workflows/shell-tools-lint.yml/badge.svg)](https://github.com/BuBuXSY/Shell_Tools/actions/workflows/shell-tools-lint.yml)
+[![Shell Tools Lint](https://github.com/BuBuXSY/ShellBento/actions/workflows/shell-tools-lint.yml/badge.svg)](https://github.com/BuBuXSY/ShellBento/actions/workflows/shell-tools-lint.yml)
 [![Tools](https://img.shields.io/badge/tools-24-blue.svg)](README.en.md)
 [![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20OpenWrt-green.svg)](README.en.md)
 [![License](https://img.shields.io/badge/license-MIT-orange.svg)](LICENSE)
@@ -21,20 +21,20 @@ Every script runs standalone — no need to clone the whole repo. We **do not re
 
 ```bash
 # ⭐ Flagship: kernel tuning — preview the plan first, writes nothing
-curl -O https://raw.githubusercontent.com/BuBuXSY/Shell_Tools/main/kernel_optimization.sh
+curl -O https://raw.githubusercontent.com/BuBuXSY/ShellBento/main/kernel_optimization.sh
 less kernel_optimization.sh
 bash kernel_optimization.sh --scene vps --plan
 
 # 🩺 Read-only health snapshot, zero side effects
-curl -O https://raw.githubusercontent.com/BuBuXSY/Shell_Tools/main/system_health_snapshot.sh
+curl -O https://raw.githubusercontent.com/BuBuXSY/ShellBento/main/system_health_snapshot.sh
 bash system_health_snapshot.sh --format json
 ```
 
 Or grab everything and use the interactive toolbox 🧰:
 
 ```bash
-git clone https://github.com/BuBuXSY/Shell_Tools.git
-cd Shell_Tools && chmod +x ./*.sh
+git clone https://github.com/BuBuXSY/ShellBento.git
+cd ShellBento && chmod +x ./*.sh
 ./shell_tools.sh --dashboard
 ```
 

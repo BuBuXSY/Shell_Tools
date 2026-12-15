@@ -1673,7 +1673,7 @@ cleanup() {
         echo -e "  4️⃣  检查内存余量 : free -h"
         echo -e "  5️⃣  回退 OpenSSL : $0 --openssl lts   （切到 LTS 分支 3.5.x 重编）"
         if [[ "$0" == /proc/self/fd/* || "$0" == /dev/fd/* ]]; then
-            echo -e "  6️⃣  开启调试模式 : DEBUG=1 bash <(curl -fsSL https://raw.githubusercontent.com/BuBuXSY/Shell_Tools/main/Auto_Upgrade_Nginx.sh)"
+            echo -e "  6️⃣  开启调试模式 : DEBUG=1 bash <(curl -fsSL https://raw.githubusercontent.com/BuBuXSY/ShellBento/main/Auto_Upgrade_Nginx.sh)"
         else
             echo -e "  6️⃣  开启调试模式 : DEBUG=1 bash $0"
         fi
