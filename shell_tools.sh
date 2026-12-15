@@ -500,9 +500,13 @@ diagnostic_script() {
 }
 
 dispatch_tool() {
-    local platform=$1 name=$2
+    local platform=$1 name=$2 inventory_mode=0
     shift 2
-    if ! supports_tool "$platform" "$name"; then
+    # Only the Python inventory mode is supported on these controllers.
+    case "$platform:$name:${1:-}" in
+        macos:remote_inspection.sh:--inventory|wsl:remote_inspection.sh:--inventory) inventory_mode=1 ;;
+    esac
+    if ! supports_tool "$platform" "$name" && (( ! inventory_mode )); then
         printf '当前平台 (%s) 未启用工具 %s；可用工具请查看 --list --available。\n' "$platform" "$name" >&2
         return 2
     fi

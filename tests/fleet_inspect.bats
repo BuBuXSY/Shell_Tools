@@ -76,3 +76,15 @@ SH
     run "$ROOT/remote_inspection.sh" --inventory "$INV" --collect --all --format json --baseline "$base" --disk-warn 95
     [ "$status" -eq 2 ]
 }
+
+@test "macOS and WSL allow only the fleet inventory path via the unified entry point" {
+    local platform
+    for platform in macos wsl; do
+        run bash -c 'source "$1"; dispatch_tool "$2" remote_inspection.sh --inventory "$3" --format json' _ "$ROOT/shell_tools.sh" "$platform" "$INV"
+        [ "$status" -eq 0 ]
+        [[ "$output" == *'"planned": 2'* ]]
+        run bash -c 'source "$1"; dispatch_tool "$2" remote_inspection.sh --host user@sample --plan' _ "$ROOT/shell_tools.sh" "$platform"
+        [ "$status" -eq 2 ]
+    done
+    [ ! -f "$FLEET_TRACE" ]
+}
