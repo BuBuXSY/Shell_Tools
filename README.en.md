@@ -1,4 +1,6 @@
-# 🛡️ Shell_Tools — Safe, Auditable, Rollback-Friendly Ops Toolbox
+# 🍱 ShellBento · Terminal Ops Toolbox
+
+**One toolbox, served for your system.** 🩺 Check first, 👀 preview changes, and 🛡️ keep a rollback path where supported.
 
 > 🎯 **In one line**: 24 standalone Shell scripts for Linux / OpenWrt / macOS ops. Flagships: `kernel_optimization.sh` (BBR / sysctl tuning with `--plan` preview and transactional rollback — no more blind overwrites 🚫) and `Auto_Upgrade_Nginx.sh` (Nginx source builds with official signature verification 🔐 and automatic rollback on failure ↩️). Plus FRP 🚇, SSL certificates 🔒, health checks 🩺, DNS 🧠 and log analysis 📊.
 
@@ -8,7 +10,7 @@
 [![License](https://img.shields.io/badge/license-MIT-orange.svg)](LICENSE)
 
 <p align="center">
-  <img src="assets/demo-terminal.svg" alt="Shell_Tools terminal demo: dashboard and --plan preview" width="100%" />
+  <img src="assets/demo-terminal.svg" alt="ShellBento terminal demo: dashboard and --plan preview" width="100%" />
 </p>
 
 🌐 [中文说明](README.md)
@@ -36,7 +38,7 @@ cd Shell_Tools && chmod +x ./*.sh
 ./shell_tools.sh --dashboard
 ```
 
-The launcher detects Linux, OpenWrt, macOS, and WSL, then shows only tools enabled on that platform. Direct scripts and the full `--list` catalog remain available. `--run` rejects tools not enabled on the detected platform. Detection alone never installs anything or changes configuration.
+From the ShellBento menu, press `d` for readiness checks or `t` for the optional setup wizard. The launcher detects Linux, OpenWrt, macOS, and WSL, then shows only tools enabled on that platform. Direct scripts and the full `--list` catalog remain available. `--run` rejects tools not enabled on the detected platform. Detection alone never installs anything or changes configuration.
 
 ```bash
 ./shell_tools.sh --platform

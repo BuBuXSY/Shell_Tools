@@ -22,7 +22,7 @@
 # OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 # SOFTWARE.
 # ====================================================
-# 🧪 Shell_Tools 仓库自检脚本
+# 🧪 ShellBento 仓库自检脚本
 # 功能：检查 shell 语法、脚本头部规范、emoji / 色彩输出和可执行权限
 # By: BuBuXSY
 # Version: 2026-07-11
@@ -50,14 +50,14 @@ log_error() { echo -e "${RED}❌ $1${RESET}"; }
 banner() {
     echo -e "${CYAN}"
     echo "╔══════════════════════════════════════════════╗"
-    echo "║        🧪 Shell_Tools 仓库自检               ║"
+    echo "║        🧪 ShellBento 仓库自检               ║"
     echo "╚══════════════════════════════════════════════╝"
     echo -e "${RESET}"
 }
 
 usage() {
     cat <<EOF
-🧪 Shell_Tools 仓库自检
+🧪 ShellBento 仓库自检
 
 用法:
   ./shell_tools_lint.sh

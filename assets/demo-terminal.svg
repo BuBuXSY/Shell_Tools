@@ -1,15 +1,15 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="520" viewBox="0 0 960 520" role="img" aria-label="Shell_Tools terminal demo">
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="520" viewBox="0 0 960 520" role="img" aria-label="ShellBento terminal demo">
   <rect width="960" height="520" rx="14" fill="#0d1117"/>
   <rect width="960" height="44" rx="14" fill="#161b22"/>
   <circle cx="28" cy="22" r="7" fill="#ff5f57"/><circle cx="52" cy="22" r="7" fill="#febc2e"/><circle cx="76" cy="22" r="7" fill="#28c840"/>
-  <text x="480" y="28" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace" font-size="15" fill="#8b949e">Shell_Tools — 安全 · 可审计 · 可回滚</text>
+  <text x="480" y="28" text-anchor="middle" font-family="ui-monospace,Menlo,Consolas,monospace" font-size="15" fill="#8b949e">ShellBento · 一箱工具，按系统上桌</text>
   <g font-family="ui-monospace,Menlo,Consolas,monospace" font-size="19">
     <text x="36" y="92" fill="#3fb950">$</text><text x="62" y="92" fill="#e6edf3">./shell_tools.sh --dashboard</text>
     <text x="36" y="132" fill="#8b949e">💚 健康评分   </text><text x="230" y="132" fill="#e6edf3">100/100</text>
     <text x="36" y="166" fill="#8b949e">🧠 负载       </text><text x="230" y="166" fill="#e6edf3">0.20</text>
     <text x="36" y="200" fill="#8b949e">💾 可用内存   </text><text x="230" y="200" fill="#e6edf3">1024 MB</text>
     <text x="36" y="234" fill="#8b949e">💽 根分区     </text><text x="230" y="234" fill="#e6edf3">42%</text>
-    <text x="36" y="268" fill="#8b949e">🧰 工具模块   </text><text x="230" y="268" fill="#e6edf3">24</text>
+    <text x="36" y="268" fill="#8b949e">🧰 工具模块   </text><text x="230" y="268" fill="#e6edf3">23</text>
     <text x="36" y="316" fill="#3fb950">$</text><text x="62" y="316" fill="#e6edf3">bash kernel_optimization.sh --scene vps --plan</text>
     <text x="36" y="356" fill="#d29922">👀 预览模式：只列计划，不写入系统</text>
     <text x="36" y="396" fill="#3fb950">$</text><text x="62" y="396" fill="#e6edf3">bash Auto_Upgrade_Nginx.sh --plan</text>

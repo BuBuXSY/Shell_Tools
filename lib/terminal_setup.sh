@@ -4,7 +4,7 @@ set -euo pipefail
 
 usage() {
     cat <<'HELP'
-🖥️ 新机终端向导（支持 Homebrew、APT、DNF、Pacman）
+🍱 ShellBento · 新机终端向导（支持 Homebrew、APT、DNF、Pacman）
   ./shell_tools.sh --setup-terminal
   ./shell_tools.sh --setup-terminal [--fastfetch] [--pokemonsay] [--oh-my-zsh] [--starship] [--apply]
 不加 --apply 的显式选项只显示计划。不自动改默认 shell，也不自动启动欢迎动画。
@@ -193,10 +193,10 @@ SH
 fast=0 poke=0 omz=0 star=0 apply=0 interactive=0 explicit=0
 if [[ $# -eq 0 && -t 0 && -t 1 ]]; then
     interactive=1
-    ask '安装 Fastfetch？' && fast=1
-    ask '安装 Pokemonsay？' && poke=1
-    ask '安装 Oh My Zsh + 常用插件？' && omz=1
-    ask '安装 Starship 提示符？' && star=1
+    ask '📊 安装 Fastfetch？' && fast=1
+    ask '🎮 安装 Pokemonsay？' && poke=1
+    ask '⚙️  安装 Oh My Zsh + 常用插件？' && omz=1
+    ask '🚀 安装 Starship 提示符？' && star=1
 fi
 while (( $# )); do
     case "$1" in
@@ -213,13 +213,13 @@ done
 if (( apply && ! explicit )); then warn '--apply 需要明确选中至少一项'; exit 2; fi
 if (( ! fast && ! poke && ! omz && ! star )); then usage; exit 0; fi
 manager=$(select_manager)
-printf '🖥️ 安装计划（包管理器：%s）\n' "$manager"
+printf '🍱 ShellBento · 安装计划（包管理器：%s）\n' "$manager"
 if (( fast )); then printf '%s\n' '· Fastfetch：仅安装，默认不加入开机欢迎输出'; fi
 if (( poke )); then printf '%s\n' '· Pokemonsay：possatti/pokemonsay + cowsay/coreutils；仅手动运行'; fi
 if (( omz )); then printf '%s\n' '· Oh My Zsh：git / extract / 自动建议 / 语法高亮；默认 robbyrussell'; fi
 if (( star )); then printf '%s\n' '· Starship：目录 / Git / 命令耗时提示符；同选时不叠加 OMZ 主题'; fi
 if (( omz || star )); then printf '· 保留旧配置；必要时备份 %s/.zshrc 后接入，不修改默认 Shell。\n' "${ZDOTDIR:-$HOME}"; fi
-if (( interactive )) && ask '确认按上面的计划应用？'; then apply=1; fi
+if (( interactive )) && ask '✅ 确认按上面的计划应用？'; then apply=1; fi
 if (( ! apply )); then printf '仅预览，未修改系统或配置。\n'; exit 0; fi
 [[ "$manager" != unsupported ]] || { warn '不在 OpenWrt 或 Windows 原生 Bash 上引导安装；Windows 用 setup_terminal.ps1。'; exit 2; }
 [[ "$EUID" -ne 0 ]] || { warn '请用普通用户运行，包管理器需要时才使用 sudo。'; exit 2; }

@@ -95,10 +95,10 @@ if (!$Fastfetch -and !$OhMyPosh) {
     Write-Host 'Nothing selected. No changes.'
     return
 }
-Write-Host 'Shell_Tools Windows terminal setup plan:'
-if ($Fastfetch) { Write-Host '  Fastfetch via winget (no automatic startup output).' }
+Write-Host ('{0} ShellBento | Windows terminal setup' -f [char]::ConvertFromUtf32(0x1F371))
+if ($Fastfetch) { Write-Host ('  {0} Fastfetch via winget (no automatic startup output).' -f [char]::ConvertFromUtf32(0x1F4CA)) }
 if ($OhMyPosh) {
-    Write-Host '  Oh My Posh via winget; add a simple theme and back up the current PowerShell profile if needed.'
+    Write-Host ('  {0} Oh My Posh via winget; add a simple theme and back up the current PowerShell profile if needed.' -f [char]::ConvertFromUtf32(0x1F680))
     Write-Host '  Existing prompt customization will be left unchanged. No font or execution policy changes.'
 }
 if ($interactive) { $Apply = Ask 'Apply the selected changes?' }

@@ -4,7 +4,7 @@
 # Copyright (c) 2025 BuBuXSY
 # See LICENSE for full text.
 # ====================================================
-# 🧰 Shell_Tools 交互式工具台脚本 🧪
+# 🍱 ShellBento 交互式工具台脚本 🧪
 # 功能：集中浏览、配置并运行仓库中的运维脚本
 # By: BuBuXSY
 # Version: 2026-09-29
@@ -48,7 +48,7 @@ LABELS=(
 
 usage() {
     cat <<'EOF'
-🧰 Shell_Tools 工具台
+🍱 ShellBento · 终端运维工具箱
 
 用法:
   ./shell_tools.sh                    打开交互式工具台（需要终端）
@@ -178,8 +178,8 @@ dashboard() {
         printf '| 指标 | 当前值 |\n| --- | --- |\n| 健康评分 | %s |\n| 负载 | %s |\n| 可用内存 | %s |\n| 根分区 | %s |\n| 内核 | `%s` |\n| 工具模块 | %s |\n' \
             "$score" "$display_load" "$mem_label" "$disk" "${kernel:-未知}" "${#SCRIPTS[@]}"
     else
-        printf '\n%sShell_Tools 超级运维控制台%s\n' "$ST_UI_CYAN$ST_UI_BOLD" "$ST_UI_RESET"
-        printf '负载 %s  可用内存 %s  根分区 %s\n内核 %s\n健康评分 %s  工具模块 %s 个\n' \
+        printf '\n%s🍱 ShellBento · 健康仪表盘%s\n' "$ST_UI_CYAN$ST_UI_BOLD" "$ST_UI_RESET"
+        printf '📈 负载 %s  💾 可用内存 %s  💽 根分区 %s\n⚙️  内核 %s\n💚 健康评分 %s  🧰 工具模块 %s 个\n' \
             "$display_load" "$mem_label" "$disk" "${kernel:-未知}" "$score" "${#SCRIPTS[@]}"
     fi
 }
@@ -286,7 +286,7 @@ script_shell() {
 run_selected() {
     local i=$1 mode answer status
     printf '\n%s%s%s\n' "$ST_UI_BOLD" "${LABELS[$i]}" "$ST_UI_RESET"
-    printf '1) 默认运行   2) 自定义参数   3) 查看帮助   0) 返回\n'
+    printf '▶️  1 默认运行    🎛️  2 自定义参数    📖 3 查看帮助    ↩️  0 返回\n'
     read -r -p '选择: ' mode || return 0
     case "$mode" in
         0) return 0 ;;
@@ -305,17 +305,37 @@ run_selected() {
         esac
     fi
     if [[ ! -x "${CMD[0]}" ]]; then CMD=("$(script_shell "${CMD[0]}")" "${CMD[@]}"); fi
-    printf '命令: '
+    printf '👀 命令预览: '
     printf '%q ' env ${ENV_ARGS[@]+"${ENV_ARGS[@]}"} "${CMD[@]}"
     printf '\n'
     if [[ "${RISKS[$i]}" == change ]]; then
-        read -r -p '此操作会修改系统或文件，确认运行？[y/N] ' answer || return 0
+        read -r -p '⚠️  此操作会修改系统或文件，确认运行？[y/N] ' answer || return 0
         [[ "$answer" == y || "$answer" == Y ]] || return 0
     fi
     status=0
     env ${ENV_ARGS[@]+"${ENV_ARGS[@]}"} "${CMD[@]}" || status=$?
     printf '\n退出状态: %s\n' "$status"
     read -r -p '按 Enter 返回工具台...' answer || true
+}
+
+platform_label() {
+    case "$1" in
+        linux) printf '🐧 Linux' ;;
+        openwrt) printf '📡 OpenWrt' ;;
+        macos) printf '🍎 macOS' ;;
+        wsl) printf '🪟 WSL' ;;
+        windows) printf '🪟 Windows' ;;
+        *) printf '🧭 未知平台' ;;
+    esac
+}
+
+category_label() {
+    case "$1" in
+        system) printf '⚙️  系统' ;;
+        network) printf '🌐 网络 / DNS' ;;
+        inspect) printf '🔎 巡检' ;;
+        *) printf '🧰 全部' ;;
+    esac
 }
 
 interactive_menu() {
@@ -326,7 +346,8 @@ interactive_menu() {
     fi
     while :; do
         case "$platform" in linux|openwrt|macos|wsl) dashboard ;; esac
-        printf '\n%s%sShell_Tools 工具台%s  平台: %s  分类: %s\n' "$ST_UI_CYAN" "$ST_UI_BOLD" "$ST_UI_RESET" "$platform" "$filter"
+        printf '\n%s%s🍱 ShellBento · 终端运维工具箱%s\n' "$ST_UI_CYAN" "$ST_UI_BOLD" "$ST_UI_RESET"
+        printf '📍 平台：%s   ·   分类：%s\n' "$(platform_label "$platform")" "$(category_label "$filter")"
         printf '序号  类型  工具 / 脚本\n'
         visible=()
         count=0
@@ -336,17 +357,22 @@ interactive_menu() {
             visible+=("$i")
             count=$((count + 1))
             if [[ "${RISKS[$i]}" == change ]]; then
-                printf '%2d    %s修改%s  %s · %s\n' "$count" "$ST_UI_RED" "$ST_UI_RESET" "${LABELS[$i]}" "${SCRIPTS[$i]}"
+                printf '%2d    %s⚠️  修改%s  %s · %s\n' "$count" "$ST_UI_RED" "$ST_UI_RESET" "${LABELS[$i]}" "${SCRIPTS[$i]}"
             else
-                printf '%2d    %s只读%s  %s · %s\n' "$count" "$ST_UI_GREEN" "$ST_UI_RESET" "${LABELS[$i]}" "${SCRIPTS[$i]}"
+                printf '%2d    %s👁 只读%s  %s · %s\n' "$count" "$ST_UI_GREEN" "$ST_UI_RESET" "${LABELS[$i]}" "${SCRIPTS[$i]}"
             fi
         done
         if (( count == 0 )); then printf '这一类没有适配当前平台的工具。\n'; fi
-        printf '\n分类: a 全部 | s 系统 | n 网络/DNS | i 只读巡检 | q 退出\n'
-        case "$platform" in linux|macos|wsl) printf 't 新机终端向导（可选）\n' ;; esac
+        printf '\n🧰 a 全部   ⚙️  s 系统   🌐 n 网络 / DNS   🔎 i 巡检\n🩺 d 运行前检查   🚪 q 退出\n'
+        case "$platform" in linux|macos|wsl) printf '✨ t 新机终端向导（可选）\n' ;; esac
         read -r -p '选择序号或分类: ' input || return 0
         case "$input" in
             q|Q) return 0 ;;
+            d|D)
+                doctor_report "$platform"
+                read -r -p '↩️  按 Enter 返回工具台...' input || return 0
+                continue ;;
+
             t|T)
                 case "$platform" in
                     linux|macos|wsl)
@@ -445,7 +471,7 @@ doctor_report() {
         printf '未知脚本: %s\n' "$wanted" >&2
         return 2
     fi
-    printf '🩺 Shell_Tools 运行前检查 | 平台: %s\n' "$platform"
+    printf '🩺 ShellBento · 运行前检查 | 平台: %s\n' "$platform"
     printf '状态\t工具\t详情\n'
     for i in "${!SCRIPTS[@]}"; do
         [[ -z "$wanted" || "${SCRIPTS[$i]}" == "$wanted" ]] || continue

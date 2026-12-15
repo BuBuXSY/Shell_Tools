@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 🚧 [Unreleased]
 
+### 🎨 Changed
+
+- Rebranded the toolbox interface and bilingual project materials as **ShellBento**. Existing repository links, script names, and JSON/TSV output stay compatible.
+
 ### ✨ Added
 
 - Router diagnostics now classify risk and emit recommendations; remote inspection now supports per-host JSON records including connection failures.

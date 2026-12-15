@@ -18,7 +18,7 @@ setup() {
 @test "toolbox dashboard supports text and JSON output" {
     run "$REPO_ROOT/shell_tools.sh" --dashboard
     [ "$status" -eq 0 ]
-    [[ "$output" == *"Shell_Tools 超级运维控制台"* ]]
+    [[ "$output" == *"🍱 ShellBento · 健康仪表盘"* ]]
     run "$REPO_ROOT/shell_tools.sh" --dashboard --format json
     [ "$status" -eq 0 ]
     node -e 'const v=JSON.parse(process.argv[1]); if(typeof v.health_score!=="number"||!v.kernel)process.exit(1)' "$output"
@@ -166,6 +166,7 @@ setup() {
     run "$REPO_ROOT/shell_tools.sh" --doctor
     [ "$status" -eq 0 ]
     [[ "$output" == *"update_frp.sh"* ]]
+    [[ "$output" == *"🩺 ShellBento · 运行前检查"* ]]
     [[ "$output" == *"不运行脚本，不安装依赖"* ]]
     run "$REPO_ROOT/shell_tools.sh" --doctor ../install_cert.sh
     [ "$status" -eq 2 ]

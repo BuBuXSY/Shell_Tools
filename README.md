@@ -1,4 +1,6 @@
-# 🛡️ Shell_Tools — 安全、可审计、可回滚的运维工具箱
+# 🍱 ShellBento · 终端运维工具箱
+
+**一箱工具，按系统上桌。** 🩺 先体检，👀 再预览，🛡️ 可回滚的操作留好退路。
 
 > **一句话定位**：为 Linux / OpenWrt / macOS 准备的 24 个独立 Shell 运维脚本。旗舰是带 `--plan` 预览与事务回滚的内核调优 `kernel_optimization.sh`（BBR / sysctl 不再无脑覆盖），和验官方签名、失败自动回滚的 Nginx 源码编译升级 `Auto_Upgrade_Nginx.sh`；其余覆盖 FRP、SSL 证书、巡检、DNS 与日志分析。
 
@@ -11,7 +13,7 @@
 🌐 [English README](README.en.md) · 🖼️ 社交预览图见 `assets/social-preview.svg`（仓库 Settings → Social preview 上传同名 PNG 即可）
 
 <p align="center">
-  <img src="assets/demo-terminal.svg" alt="Shell_Tools 终端演示：工具台仪表盘与 --plan 预览" width="100%" />
+  <img src="assets/demo-terminal.svg" alt="ShellBento 终端演示：工具台仪表盘与 --plan 预览" width="100%" />
 </p>
 
 ## ⚡ 一键试用（先看后跑）
@@ -39,7 +41,7 @@ cd Shell_Tools && chmod +x ./*.sh
 
 ### 🖥️ 新机终端向导
 
-Linux / macOS / WSL：在工具台按 `t`，或运行 `./shell_tools.sh --setup-terminal`。单独勾选 Fastfetch、Pokemonsay、Oh My Zsh 和 Starship，核对计划后才安装。
+Linux / macOS / WSL：在 ShellBento 工具台按 `t`，或运行 `./shell_tools.sh --setup-terminal`。单独勾选 Fastfetch、Pokemonsay、Oh My Zsh 和 Starship，核对计划后才安装。
 
 ```bash
 ./shell_tools.sh --setup-terminal --fastfetch --pokemonsay --oh-my-zsh --starship
@@ -177,7 +179,7 @@ chmod +x ./*.sh
 ./cleanup_junk.sh
 ```
 
-`shell_tools.sh` 是统一入口：自动识别 Linux、OpenWrt、macOS 和 WSL，菜单只显示当前平台启用的工具。原来的独立脚本仍可直接运行；`--list` 保留完整目录，`--run` 会拒绝在不适配的平台启动脚本。菜单中的修改类工具仍需确认；自动识别系统不会自动安装、升级或修改配置。
+`shell_tools.sh` 是统一入口：按 `d` 做运行前检查，按 `t` 打开新机向导。自动识别 Linux、OpenWrt、macOS 和 WSL，菜单只显示当前平台启用的工具。原来的独立脚本仍可直接运行；`--list` 保留完整目录，`--run` 会拒绝在不适配的平台启动脚本。菜单中的修改类工具仍需确认；自动识别系统不会自动安装、升级或修改配置。
 
 `--diagnose` 只做只读检查：OpenWrt 走软路由诊断，Linux/macOS/WSL 走系统健康快照，Windows 原生 Bash 或未知平台仅做平台探测。OpenWrt 仍需先安装 Bash，其他依赖按工具而定。
 
