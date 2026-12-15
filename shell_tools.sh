@@ -62,6 +62,8 @@ usage() {
   ./shell_tools.sh --optimize         读取本机配置并列优化计划
   ./shell_tools.sh --setup-terminal   可选新机终端配置向导
   ./shell_tools.sh --dashboard [--format text|json|markdown]  查看健康总览
+  ./shell_tools.sh --fleet-trends --help          对比本地多主机巡检报告
+  ./shell_tools.sh --rollback-center --help      查看备份并预览恢复
   ./shell_tools.sh --watch [秒数]                实时刷新仪表盘
   ./shell_tools.sh --run SCRIPT -- [ARGS...]
   ./shell_tools.sh --help
@@ -515,6 +517,16 @@ dispatch_tool() {
     exec "$(script_shell "$script")" "$script" "$@"
 }
 
+run_local_python() {
+    local module=$1
+    shift
+    if command -v python3 >/dev/null 2>&1; then
+        exec python3 -B "$SCRIPT_DIR/lib/$module" "$@"
+    fi
+    printf '此只读工具需要 Python 3；未安装任何依赖。\n' >&2
+    return 2
+}
+
 main() {
     local index platform dashboard_format=text
     local script_count=${#SCRIPTS[@]} registry_count
@@ -561,6 +573,12 @@ main() {
             fi
             dashboard "$dashboard_format"
             ;;
+        --fleet-trends)
+            shift
+            run_local_python fleet_trends.py "$@" ;;
+        --rollback-center)
+            shift
+            run_local_python rollback_center.py "$@" ;;
         --watch)
             [[ $# -le 2 ]] || { usage >&2; return 2; }
             watch_dashboard "${2:-2}"

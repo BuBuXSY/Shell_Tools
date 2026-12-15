@@ -163,6 +163,13 @@ Reports confirm a state after **two consecutive observations** by default. The f
 
 📊 Connect existing health reports to monitoring: [Prometheus textfile export](docs/prometheus.md).
 
+## 📈 Fleet trends and rollback center
+
+These tools read only the local files you select. They do not connect over SSH, install dependencies, or modify devices. Python 3 is required.
+
+- **Fleet trends**: Compare complete fleet JSON snapshots over time, using stable host IDs. An alert transition log is not a substitute for full snapshots. [Usage and missing-data handling](docs/fleet-trends.md)
+- **Rollback center**: List backups under approved roots and preview supported differences and restores. Nothing is executed, deleted, or overwritten; some legacy formats are inventory-only. [Supported backups and safety boundaries](docs/rollback-center.md)
+
 ## 🏆 Why this toolbox?
 
 | ✨ Highlight | 🔧 How it works |

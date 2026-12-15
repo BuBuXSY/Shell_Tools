@@ -76,6 +76,18 @@ jobs:
             throw 'The active power scheme could not be verified unchanged.'
           }
 
+      - name: 📈 Compare saved fleet reports on Windows
+        shell: pwsh
+        run: |
+          $before = Join-Path $env:RUNNER_TEMP 'fleet-before.json'
+          $after = Join-Path $env:RUNNER_TEMP 'fleet-after.json'
+          '{"schema_version":1,"mode":"collect","captured_at":"2026-01-01T08:00:00Z","thresholds":{"disk_percent":90,"memory_percent":90},"hosts":[{"id":"desk","groups":["lab"],"status":"ok","memory_used_percent":42}]}' | Out-File -Encoding utf8 $before
+          '{"schema_version":1,"mode":"collect","captured_at":"2026-01-01T09:00:00+00:00","thresholds":{"disk_percent":90,"memory_percent":90},"hosts":[{"id":"desk","groups":["lab"],"status":"ok","memory_used_percent":57}]}' | Out-File -Encoding utf8 $after
+          $result = python .\lib\fleet_trends.py --format json $after $before | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0 -or $result.hosts[0].metrics.memory_used_percent.delta -ne 15) {
+            throw 'Windows fleet trend comparison failed.'
+          }
+
       - name: 🧪 Exercise simulated apply and guarded rollback
         shell: pwsh
         run: .\tests\adaptive_windows_smoke.ps1
