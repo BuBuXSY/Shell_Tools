@@ -118,6 +118,22 @@ Windows 在 PowerShell 运行 `.\setup_terminal.ps1`，可勾选 WinGet 安装 F
 
 Windows 在仓库目录用 `.\optimize_windows.ps1 -Snapshot | Out-File -Encoding utf8 before.json`，调整后用同样的命令写到 `after.json`，再运行 `py -3 .\lib\snapshot_compare.py before.json after.json`（或 `python`）。对比显示负载、可用内存、系统盘，以及平台支持的启动项或服务数。缺失显示 `n/a`，不会算成 0。内存、盘符和进程会随负载变化；这不是跑分，SQM 仍需单独测满载延迟和吞吐。
 
+
+## 🩹 本机运维闭环（首个工作流）
+
+巡检默认只读。v1 JSON 有 `severity` 和稳定的 `issues` 代码，采集不到的服务计数是 `null`，不是零。普通巡检有告警也返回 0；`--strict` 下，告警或数据不足为 1，严重为 3。参数错误为 2，变更被阻止为 3，验证或审计失败为 4。
+
+```bash
+./shell_tools.sh --run system_self_heal.sh -- --plan --format json
+./shell_tools.sh --run system_self_heal.sh -- --workflow tuned-balanced
+# 在原生 Linux 维护窗口明确确认才运行：
+sudo ./system_self_heal.sh --workflow tuned-balanced --apply
+# 使用输出的备份 ID；先预览，追加 --apply 才确认恢复。
+sudo ./system_self_heal.sh --rollback BACKUP_ID
+```
+
+只接受已运行的 TuneD、本机确实推荐 `balanced`、且原配置可验证的情况。应用与回滚都要在终端输入 `APPLY`。执行前保存配置名和意图，执行后检查生效状态，再跑一次只读巡检。验证失败时尝试恢复；有额外变更则不覆盖。最近一次事务以外的备份只供审阅，不允许直接恢复。审计在本机管理员私有目录 `/root/.shellbento-self-heal/audit.jsonl`，记录主机名、时间、版本、变更和结果，不上传。没有安装服务、扫描远端或自动清理。
+
 ## 🏆 三大亮点
 
 | 亮点 | 怎么做到的 |
