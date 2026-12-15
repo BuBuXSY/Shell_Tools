@@ -37,6 +37,25 @@ cd Shell_Tools && chmod +x ./*.sh
 ./shell_tools.sh --dashboard
 ```
 
+### 🖥️ 新机终端向导
+
+Linux / macOS / WSL：在工具台按 `t`，或运行 `./shell_tools.sh --setup-terminal`。单独勾选 Fastfetch、Pokemonsay、Oh My Zsh 和 Starship，核对计划后才安装。
+
+```bash
+./shell_tools.sh --setup-terminal --fastfetch --pokemonsay --oh-my-zsh --starship
+# 上面只预览；确认后，带原来的选项并追加 --apply
+```
+
+Oh My Zsh 单选使用 `robbyrussell`，加载 `git`、`extract`、自动建议和语法高亮；同时选 Starship 时仅由 Starship 提供提示符。向导保留既有主题和配置，不改默认 Shell。Homebrew、APT、DNF、Pacman 某些版本可能没有所选软件包，向导会报告缺项，不添加软件源。OpenWrt 不提供这个向导。
+
+Windows 在 PowerShell 运行 `.\setup_terminal.ps1`，可勾选 WinGet 安装 Fastfetch / Oh My Posh（附普通字体可用的主题）。明确选项不带 `-Apply` 时同样只预览：
+
+```powershell
+.\setup_terminal.ps1 -Fastfetch -OhMyPosh
+```
+
+不会修改 PowerShell 执行策略或自动安装字体。Pokemonsay / Oh My Zsh 用 WSL 版。
+
 ## 🏆 三大亮点
 
 | 亮点 | 怎么做到的 |

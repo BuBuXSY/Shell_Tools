@@ -57,6 +57,7 @@ usage() {
   ./shell_tools.sh --list --available 只列出当前平台支持的工具
   ./shell_tools.sh --diagnose         自动选择当前平台的只读诊断
   ./shell_tools.sh --doctor [SCRIPT]  检查工具的平台、文件与基础依赖
+  ./shell_tools.sh --setup-terminal   可选新机终端配置向导
   ./shell_tools.sh --dashboard [--format text|json|markdown]  查看健康总览
   ./shell_tools.sh --watch [秒数]                实时刷新仪表盘
   ./shell_tools.sh --run SCRIPT -- [ARGS...]
@@ -342,9 +343,17 @@ interactive_menu() {
         done
         if (( count == 0 )); then printf '这一类没有适配当前平台的工具。\n'; fi
         printf '\n分类: a 全部 | s 系统 | n 网络/DNS | i 只读巡检 | q 退出\n'
+        case "$platform" in linux|macos|wsl) printf 't 新机终端向导（可选）\n' ;; esac
         read -r -p '选择序号或分类: ' input || return 0
         case "$input" in
             q|Q) return 0 ;;
+            t|T)
+                case "$platform" in
+                    linux|macos|wsl)
+                        bash "$SCRIPT_DIR/lib/terminal_setup.sh" || printf '终端向导未全部完成，请查看上面的提示。\n' >&2
+                        read -r -p '按 Enter 返回工具台...' input || return 0
+                        continue ;;
+                esac ;;
             a|A) filter=all; continue ;;
             s|S) filter=system; continue ;;
             n|N) filter=network; continue ;;
@@ -488,6 +497,13 @@ main() {
             elif [[ $# -eq 2 && "$2" == --available ]]; then list_scripts "$platform"
             else usage >&2; return 2
             fi ;;
+        --setup-terminal)
+            shift
+            case "$platform" in
+                linux|macos|wsl) exec bash "$SCRIPT_DIR/lib/terminal_setup.sh" "$@" ;;
+                windows) printf 'Windows 原生终端请用 PowerShell 运行 .\\setup_terminal.ps1。\n'; return 2 ;;
+                *) printf '当前平台未启用终端向导：%s\n' "$platform" >&2; return 2 ;;
+            esac ;;
         --doctor)
             if [[ $# -gt 2 || ( $# -eq 2 && -z "$2" ) ]]; then usage >&2; return 2; fi
             doctor_report "$platform" "${2:-}" ;;

@@ -50,6 +50,24 @@ The launcher detects Linux, OpenWrt, macOS, and WSL, then shows only tools enabl
 
 `--diagnose` is read-only: it runs router diagnostics on OpenWrt, a health snapshot on Linux/macOS/WSL, and platform inspection on native Windows Bash or an unknown system. OpenWrt still requires Bash; individual tools may require additional dependencies.
 
+### 🖥️ Optional terminal setup
+
+Use `t` in the toolbox or `./shell_tools.sh --setup-terminal` on Linux, macOS, or WSL. Select Fastfetch, Pokemonsay, Oh My Zsh, or Starship independently. Explicit switches only preview unless you add `--apply`.
+
+```bash
+./shell_tools.sh --setup-terminal --fastfetch --pokemonsay --oh-my-zsh --starship
+```
+
+Oh My Zsh uses `robbyrussell` on its own, with Git, Extract, suggestions, and syntax highlighting. When Starship is also selected, it is the only prompt. Existing custom prompts and the default login shell are left alone. Homebrew, APT, DNF, and Pacman are supported when the packages are available; no package sources are added. OpenWrt is excluded.
+
+On Windows, run `.\setup_terminal.ps1` to choose Fastfetch and/or Oh My Posh with a simple theme that does not need a Nerd Font. Explicit switches preview unless you add `-Apply`.
+
+```powershell
+.\setup_terminal.ps1 -Fastfetch -OhMyPosh
+```
+
+PowerShell execution policy and terminal fonts are not changed. Use WSL for Pokemonsay and Oh My Zsh.
+
 ## 🏆 Why this toolbox?
 
 | ✨ Highlight | 🔧 How it works |
