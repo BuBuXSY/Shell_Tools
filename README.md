@@ -167,6 +167,8 @@ chmod +x ./*.sh
 ./shell_tools.sh --platform
 ./shell_tools.sh --list --available
 ./shell_tools.sh --diagnose
+./shell_tools.sh --doctor
+./shell_tools.sh --doctor update_frp.sh
 ./shell_tools.sh --list
 ./shell_tools.sh --dashboard
 ./shell_tools.sh --dashboard --format json | jq .
@@ -180,6 +182,8 @@ chmod +x ./*.sh
 ./router_diagnostics.sh --format json | jq '{severity, recommendation, forwarding: .ipv4_forwarding}'
 ./remote_inspection.sh --host user@example.com --format json
 ```
+
+`--doctor` 只检查平台、脚本文件、解释器和常用命令，不运行目标脚本也不安装依赖。按工具检查时，发现缺文件、缺依赖或平台不支持会返回 1；完整报告返回 0。不把基础检查通过当作权限、版本和网络都已验证。
 
 查看任一脚本的参数：
 

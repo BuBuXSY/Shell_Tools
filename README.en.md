@@ -42,7 +42,11 @@ The launcher detects Linux, OpenWrt, macOS, and WSL, then shows only tools enabl
 ./shell_tools.sh --platform
 ./shell_tools.sh --list --available
 ./shell_tools.sh --diagnose
+./shell_tools.sh --doctor
+./shell_tools.sh --doctor update_frp.sh
 ```
+
+`--doctor` checks the platform, script files, interpreters, and common commands without running the tools or installing dependencies. A selected tool returns 1 if blocked; the full inventory is informational. It does not verify permissions, versions, or network access.
 
 `--diagnose` is read-only: it runs router diagnostics on OpenWrt, a health snapshot on Linux/macOS/WSL, and platform inspection on native Windows Bash or an unknown system. OpenWrt still requires Bash; individual tools may require additional dependencies.
 

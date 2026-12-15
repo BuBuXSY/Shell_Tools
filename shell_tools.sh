@@ -56,6 +56,7 @@ usage() {
   ./shell_tools.sh --list             列出全部已登记工具
   ./shell_tools.sh --list --available 只列出当前平台支持的工具
   ./shell_tools.sh --diagnose         自动选择当前平台的只读诊断
+  ./shell_tools.sh --doctor [SCRIPT]  检查工具的平台、文件与基础依赖
   ./shell_tools.sh --dashboard [--format text|json|markdown]  查看健康总览
   ./shell_tools.sh --watch [秒数]                实时刷新仪表盘
   ./shell_tools.sh --run SCRIPT -- [ARGS...]
@@ -357,6 +358,97 @@ interactive_menu() {
     done
 }
 
+doctor_has() { command -v "$1" >/dev/null 2>&1; }
+
+doctor_groups() {
+    # A slash separates interchangeable commands in the same requirement.
+    # Only list dependencies exercised by the normal action, not every option.
+    case "$2" in
+        Auto_Upgrade_Nginx.sh) printf '%s\n' systemctl mktemp curl timeout awk grep sort tail id getent find ;;
+        kernel_optimization.sh) printf '%s\n' awk sysctl nproc grep sed mktemp uname ;;
+        install_cert.sh) printf '%s\n' curl openssl tar sha256sum mktemp awk grep dig/nslookup ;;
+        update_Country.sh) printf '%s\n' curl sha256sum awk grep sed tail wc mktemp install flock cp mv ;;
+        ssl_cert_monitor.sh) printf '%s\n' openssl date find awk sed mktemp ;;
+        nginx_access_analyzer.sh) printf '%s\n' tail awk sort head grep sed tee date tr perl ;;
+        system_config_backup.sh) printf '%s\n' mkdir mktemp cp tar find dirname date hostname readlink ln ;;
+        update_frp.sh)
+            if [[ "$1" == openwrt ]]; then printf '%s\n' curl/wget/uclient-fetch
+            else printf '%s\n' curl/wget; fi
+            ;;
+        enhanced-doh-test.sh) printf '%s\n' q/curl ;;
+        router_diagnostics.sh) printf '%s\n' ip sysctl ;;
+        system_health_snapshot.sh)
+            printf '%s\n' awk df date
+            if [[ "$1" == macos ]]; then printf '%s\n' sysctl vm_stat; fi
+            ;;
+        disk_usage_analyzer.sh) printf '%s\n' find awk sort du df ;;
+        platform_check.sh) printf '%s\n' uname ;;
+        shell_tools_lint.sh) printf '%s\n' grep sed ;;
+    esac
+}
+
+doctor_action_hint() {
+    case "$1" in
+        linux|wsl) printf '用发行版包管理器查询对应软件包；命令名不一定等于包名。\n' ;;
+        macos) printf '可在 Homebrew 中查找对应工具；先确认所需版本和选项。\n' ;;
+        openwrt) printf '用本机的 apk 或 opkg 查询对应软件包；先确认可用存储。\n' ;;
+        *) printf '请核对平台支持与 Bash 环境。\n' ;;
+    esac
+}
+
+doctor_tool() {
+    local platform=$1 name=$2 dependency bin missing='' shell checked=0 available
+    local alternatives=()
+    if ! supports_tool "$platform" "$name"; then
+        printf '未启用\t%s\t当前平台未登记支持\n' "$name"
+        return 1
+    fi
+    if [[ ! -f "$SCRIPT_DIR/$name" || ! -r "$SCRIPT_DIR/$name" ]]; then
+        printf '文件缺失或不可读\t%s\t请检查仓库副本\n' "$name"
+        return 1
+    fi
+    shell=$(script_shell "$name")
+    if ! doctor_has "$shell"; then missing=$shell; fi
+    while IFS= read -r dependency; do
+        [[ -n "$dependency" ]] || continue
+        checked=1
+        available=0
+        IFS=/ read -r -a alternatives <<< "$dependency"
+        for bin in "${alternatives[@]}"; do
+            if doctor_has "$bin"; then available=1; break; fi
+        done
+        if [[ "$available" -eq 0 ]]; then missing="${missing:+$missing, }$dependency"; fi
+    done < <(doctor_groups "$platform" "$name")
+    if [[ -n "$missing" ]]; then
+        printf '缺少依赖\t%s\t%s\n' "$name" "$missing"
+        return 1
+    fi
+    if [[ "$checked" -eq 0 ]]; then
+        printf '部分检查\t%s\t只检查了文件和解释器\n' "$name"
+    else
+        printf '基础检查通过\t%s\t常用命令可用\n' "$name"
+    fi
+}
+
+doctor_report() {
+    local platform=$1 wanted=${2:-} i result=0
+    if [[ -n "$wanted" ]] && ! find_script "$wanted" >/dev/null; then
+        printf '未知脚本: %s\n' "$wanted" >&2
+        return 2
+    fi
+    printf '🩺 Shell_Tools 运行前检查 | 平台: %s\n' "$platform"
+    printf '状态\t工具\t详情\n'
+    for i in "${!SCRIPTS[@]}"; do
+        [[ -z "$wanted" || "${SCRIPTS[$i]}" == "$wanted" ]] || continue
+        doctor_tool "$platform" "${SCRIPTS[$i]}" || result=1
+    done
+    printf '\n只检查脚本文件、解释器和常用命令；不运行脚本，不安装依赖。\n'
+    printf '权限、命令版本、服务状态和参数专属依赖需按实际操作核对。\n'
+    if [[ "$result" -ne 0 ]]; then doctor_action_hint "$platform"; fi
+    if [[ -n "$wanted" ]]; then return "$result"; fi
+    return 0
+}
+
 diagnostic_script() {
     case "$1" in
         linux|macos|wsl) printf 'system_health_snapshot.sh\n' ;;
@@ -396,6 +488,9 @@ main() {
             elif [[ $# -eq 2 && "$2" == --available ]]; then list_scripts "$platform"
             else usage >&2; return 2
             fi ;;
+        --doctor)
+            if [[ $# -gt 2 || ( $# -eq 2 && -z "$2" ) ]]; then usage >&2; return 2; fi
+            doctor_report "$platform" "${2:-}" ;;
         --diagnose)
             shift
             [[ "${1:-}" != -- ]] || shift

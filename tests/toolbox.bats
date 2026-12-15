@@ -161,3 +161,52 @@ setup() {
         [ "$output" = "$expected"$'\n--sample\ntwo words' ]
     done
 }
+
+@test "doctor lists all tools and rejects unregistered names" {
+    run "$REPO_ROOT/shell_tools.sh" --doctor
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"update_frp.sh"* ]]
+    [[ "$output" == *"不运行脚本，不安装依赖"* ]]
+    run "$REPO_ROOT/shell_tools.sh" --doctor ../install_cert.sh
+    [ "$status" -eq 2 ]
+    [[ "$output" == *"未知脚本"* ]]
+}
+
+@test "doctor differentiates missing dependencies and platform restrictions" {
+    run bash -c '
+        source "$1"
+        detect_platform() { echo openwrt; }
+        doctor_has() { [[ "$1" != ip ]]; }
+        main --doctor router_diagnostics.sh
+    ' bash "$REPO_ROOT/shell_tools.sh"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *$'缺少依赖\trouter_diagnostics.sh\tip'* ]]
+    run bash -c '
+        source "$1"
+        detect_platform() { echo macos; }
+        main --doctor update_frp.sh
+    ' bash "$REPO_ROOT/shell_tools.sh"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *$'未启用\tupdate_frp.sh'* ]]
+}
+
+@test "doctor accepts an OpenWrt downloader alternative and never runs target scripts" {
+    cp "$REPO_ROOT/shell_tools.sh" "$BATS_TEST_TMPDIR/"
+    printf '#!/bin/sh\nexit 42\n' > "$BATS_TEST_TMPDIR/update_frp.sh"
+    chmod +x "$BATS_TEST_TMPDIR/update_frp.sh"
+    run bash -c '
+        source "$1"
+        detect_platform() { echo openwrt; }
+        doctor_has() { [[ "$1" == sh || "$1" == uclient-fetch ]]; }
+        main --doctor update_frp.sh
+    ' bash "$BATS_TEST_TMPDIR/shell_tools.sh"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *$'基础检查通过\tupdate_frp.sh'* ]]
+    run bash -c '
+        source "$1"
+        detect_platform() { echo openwrt; }
+        main --doctor router_diagnostics.sh
+    ' bash "$BATS_TEST_TMPDIR/shell_tools.sh"
+    [ "$status" -eq 1 ]
+    [[ "$output" == *$'文件缺失或不可读\trouter_diagnostics.sh'* ]]
+}
