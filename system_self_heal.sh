@@ -82,7 +82,7 @@ level=0 issues=()
 if [[ "$disk" == unknown || "$load" == unknown || "$mem" == unavailable || "$failed_services" == null ]]; then
     issues+=(incomplete_data); level=1
 fi
-if [[ "$load" != unknown ]] && LC_ALL=C awk -v load="$load" 'BEGIN{exit !(load>=4)}'; then issues+=(load_high); level=1; fi
+if [[ "$load" != unknown ]] && LC_ALL=C awk -v sample_load="$load" 'BEGIN{exit !(sample_load>=4)}'; then issues+=(load_high); level=1; fi
 if [[ "$failed_services" != null && "$failed_services" -gt 0 ]]; then issues+=(failed_services); level=1; fi
 if [[ "$disk" != unknown && "$disk" -ge 90 ]]; then issues+=(root_disk_critical); level=3; fi
 case "$level" in
