@@ -59,7 +59,13 @@ jobs:
         run: |
           $before = & powercfg.exe /getactivescheme
           if ($LASTEXITCODE -ne 0) { throw 'Could not read the initial power scheme.' }
+          $firstSnapshot = Join-Path $env:RUNNER_TEMP 'bento-before.json'
+          $lastSnapshot = Join-Path $env:RUNNER_TEMP 'bento-after.json'
+          .\optimize_windows.ps1 -Snapshot | Out-File -Encoding utf8 $firstSnapshot
           .\optimize_windows.ps1
+          .\optimize_windows.ps1 -Snapshot | Out-File -Encoding utf8 $lastSnapshot
+          python .\lib\snapshot_compare.py $firstSnapshot $lastSnapshot
+          if ($LASTEXITCODE -ne 0) { throw 'Windows health snapshot comparison failed.' }
           $after = & powercfg.exe /getactivescheme
           if ($LASTEXITCODE -ne 0 -or ($before -join ' ') -ne ($after -join ' ')) {
             throw 'The active power scheme could not be verified unchanged.'

@@ -15,18 +15,23 @@
 
 🌐 [中文说明](README.md)
 
-## 📦 One download entry point
+## 🚀 Quick start
 
-Download and inspect first. The POSIX shell entry point prints the package manager and missing prerequisites without making changes. `--apply` checks out Git into a new user directory. Add `--install-deps` to approve installing missing Git/Bash from the configured repositories; interactive sessions ask again. Only dependency installation may use sudo. It does not add repositories, overwrite existing directories, or change shell profiles.
+**🐧 Linux / macOS / WSL / OpenWrt:** download the stable entry point from `main`, clone the toolbox, and open its menu. Press `o` for the read-only system check.
 
-```bash
-curl -fsSLo install-shellbento.sh https://raw.githubusercontent.com/BuBuXSY/ShellBento/main/install.sh
-less install-shellbento.sh
-sh install-shellbento.sh --channel preview                  # preview only
-sh install-shellbento.sh --channel preview --apply --open   # install and open
+```sh
+u=https://raw.githubusercontent.com/BuBuXSY/ShellBento/main/install.sh; f=$(mktemp) && { curl -fsSL "$u" -o "$f" || wget -qO "$f" "$u"; } && sh "$f" --apply --open
 ```
 
-Without the preview channel, it uses `main`. The default location is `~/.local/share/ShellBento`; `--dir "$HOME/ShellBento"` selects a new location. Use `sh` on Linux, macOS, WSL, or OpenWrt. Root-only OpenWrt hosts require `--allow-openwrt-root`. If the configured repositories lack a package, install it manually; no fallback repositories are added. On native Windows, use the preview branch's PowerShell script instead.
+To inspect first, run the download portion separately, then `less "$f"` and `sh "$f"` (plan only). The default location is `~/.local/share/ShellBento`; existing directories are not overwritten. Add `--install-deps` to install missing Git/Bash with your configured package manager; no repositories are added. Root-only OpenWrt requires `--allow-openwrt-root` on the final `sh` command. Omit `--open` outside an interactive terminal.
+
+**🪟 Native Windows PowerShell** (Git required): clone and run a read-only hardware check. It does not change settings.
+
+```powershell
+git clone https://github.com/BuBuXSY/ShellBento.git; if ($LASTEXITCODE -eq 0) { & .\ShellBento\optimize_windows.ps1 }
+```
+
+To customize the terminal, enter the checkout and run `.\setup_terminal.ps1` to choose Fastfetch or Oh My Posh.
 
 ## ⚡ Try it in one minute (read first, run second 👀)
 
@@ -46,7 +51,7 @@ bash system_health_snapshot.sh --format json
 Or grab everything and use the interactive toolbox 🧰:
 
 ```bash
-git clone --branch p0-p1-positioning https://github.com/BuBuXSY/ShellBento.git
+git clone https://github.com/BuBuXSY/ShellBento.git
 cd ShellBento
 ./shell_tools.sh --dashboard
 ```
@@ -93,6 +98,20 @@ On Windows, run `.\setup_terminal.ps1` to choose Fastfetch and/or Oh My Posh wit
 ```
 
 PowerShell execution policy and terminal fonts are not changed. Use WSL for Pokemonsay and Oh My Zsh.
+
+
+## 📊 Compare before and after
+
+Capture twice on the same device under comparable workloads. Collection does not need Python; the comparison needs Python 3 and the full checkout. Copy OpenWrt snapshots to a computer if Python is not installed on the router.
+
+```bash
+./system_health_snapshot.sh --format json > before.json
+# Repeat under the same workload after a change.
+./system_health_snapshot.sh --format json > after.json
+./system_health_snapshot.sh --compare before.json after.json
+```
+
+In the Windows checkout, run `.\optimize_windows.ps1 -Snapshot | Out-File -Encoding utf8 before.json`, then repeat for `after.json`. Compare with `py -3 .\lib\snapshot_compare.py before.json after.json` (or use `python`). Missing readings are `n/a`, not zero. These are observations, not a performance benchmark; measure SQM loaded latency and throughput separately.
 
 ## 🏆 Why this toolbox?
 

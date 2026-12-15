@@ -16,20 +16,23 @@
   <img src="assets/demo-terminal.svg" alt="ShellBento 终端演示：工具台仪表盘与 --plan 预览" width="100%" />
 </p>
 
-## 📦 统一下载入口
+## 🚀 快速开始
 
-适合 Linux、macOS、WSL 与 OpenWrt。入口可用 `sh` 启动：先显示包管理器与缺项，`--apply` 才检出工具台。缺 Git / Bash 时，须再加 `--install-deps` 才从本机已有源补齐；交互终端会再确认。不添加软件源，也不改 shell 配置。
+**🐧 Linux / macOS / WSL / OpenWrt**：从 `main` 下载入口、检出工具箱并打开菜单。菜单里按 `o` 做只读体检。
 
-```bash
-curl -fsSLo install-shellbento.sh https://raw.githubusercontent.com/BuBuXSY/ShellBento/main/install.sh
-less install-shellbento.sh
-sh install-shellbento.sh --channel preview                  # 只读计划，不联网
-sh install-shellbento.sh --channel preview --apply --open   # 检出预览版，再打开菜单
+```sh
+u=https://raw.githubusercontent.com/BuBuXSY/ShellBento/main/install.sh; f=$(mktemp) && { curl -fsSL "$u" -o "$f" || wget -qO "$f" "$u"; } && sh "$f" --apply --open
 ```
 
-普通电脑请以普通用户运行，补依赖时才会按需调用 sudo；OpenWrt 若只有 root，须明确加 `--allow-openwrt-root`。没有对应包管理器或当前源缺包，会停止并提示，不切源。
+想先审阅脚本，可分开执行下载步骤，再用 `less "$f"` 查看并执行 `sh "$f"`（只看计划）。默认目录为 `~/.local/share/ShellBento`，不会覆盖已有目录。缺 Git 或 Bash 时，可显式加 `--install-deps` 用本机包管理器安装；不会加源。OpenWrt 只有 root 时，确认后给最后的 `sh` 命令加 `--allow-openwrt-root`。非交互终端去掉 `--open`。
 
-不带 `--channel preview` 时使用 `main`；`--open` 可省略。默认位置为 `~/.local/share/ShellBento`，可用 `--dir "$HOME/ShellBento"` 指定新目录。Windows 原生用 PowerShell，不使用 Bash 安装入口；预览版的 `setup_terminal.ps1` 可独立选择 Fastfetch / Oh My Posh。
+**🪟 Windows 原生 PowerShell**（需已装 Git）：检出后先做只读体检，不更改设置。
+
+```powershell
+git clone https://github.com/BuBuXSY/ShellBento.git; if ($LASTEXITCODE -eq 0) { & .\ShellBento\optimize_windows.ps1 }
+```
+
+需要终端美化时，再进入仓库运行 `.\setup_terminal.ps1`，独立选择 Fastfetch / Oh My Posh。
 
 ## ⚡ 单个脚本试用（先看后跑）
 
@@ -46,10 +49,10 @@ curl -O https://raw.githubusercontent.com/BuBuXSY/ShellBento/main/system_health_
 bash system_health_snapshot.sh --format json
 ```
 
-或直接检出预览分支使用交互式工具台：
+或直接检出稳定版使用交互式工具台：
 
 ```bash
-git clone --branch p0-p1-positioning https://github.com/BuBuXSY/ShellBento.git
+git clone https://github.com/BuBuXSY/ShellBento.git
 cd ShellBento
 ./shell_tools.sh --dashboard
 ```
@@ -100,6 +103,20 @@ Windows 在 PowerShell 运行 `.\setup_terminal.ps1`，可勾选 WinGet 安装 F
 ```
 
 不会修改 PowerShell 执行策略或自动安装字体。Pokemonsay / Oh My Zsh 用 WSL 版。
+
+
+## 📊 调整前后对比
+
+在同一台设备、相近负载下各采一次。采集不需要 Python；只有对比需要 Python 3 和完整仓库，OpenWrt 可把两份 JSON 拷到电脑比较。
+
+```bash
+./system_health_snapshot.sh --format json > before.json
+# 调整后，按相同条件再采一次
+./system_health_snapshot.sh --format json > after.json
+./system_health_snapshot.sh --compare before.json after.json
+```
+
+Windows 在仓库目录用 `.\optimize_windows.ps1 -Snapshot | Out-File -Encoding utf8 before.json`，调整后用同样的命令写到 `after.json`，再运行 `py -3 .\lib\snapshot_compare.py before.json after.json`（或 `python`）。对比显示负载、可用内存、系统盘，以及平台支持的启动项或服务数。缺失显示 `n/a`，不会算成 0。内存、盘符和进程会随负载变化；这不是跑分，SQM 仍需单独测满载延迟和吞吐。
 
 ## 🏆 三大亮点
 
@@ -216,7 +233,7 @@ README 中的状态表可以随当前主机刷新，不需要手工改数字：
 > 💡 示例数值仅用于展示格式；执行命令即可获得当前机器的实时数据。
 
 ```bash
-git clone --branch p0-p1-positioning https://github.com/BuBuXSY/ShellBento.git
+git clone https://github.com/BuBuXSY/ShellBento.git
 cd ShellBento
 chmod +x ./*.sh
 ./shell_tools_lint.sh
