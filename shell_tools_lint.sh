@@ -99,7 +99,9 @@ validate_args() {
 fail() {
     FAILED=$((FAILED + 1))
     log_error "$1"
-    [[ -n "${GITHUB_ACTIONS:-}" ]] && printf '::error::%s\n' "$1"
+    if [[ -n "${GITHUB_ACTIONS:-}" ]]; then
+        printf '::error::%s\n' "$1"
+    fi
 }
 
 check_shell_syntax() {
@@ -238,17 +240,30 @@ check_shell_behavior() {
 }
 
 check_readme_inventory() {
-    local readme="$SCRIPT_DIR/README.md"
-    local file name
+    local expected_count="$1"
+    shift
+    local readme badge_label badge_count file name
 
-    if [[ ! -f "$readme" ]]; then
-        fail "缺少 README.md"
-        return
-    fi
-    for file in "$@"; do
-        name=${file##*/}
-        grep -Fq "\`$name\`" "$readme" \
-            || fail "README.md 未登记工具：$name"
+    for readme in README.md README.en.md; do
+        if [[ ! -f "$SCRIPT_DIR/$readme" ]]; then
+            fail "缺少 $readme"
+            continue
+        fi
+
+        case "$readme" in
+            README.md) badge_label='工具数量' ;;
+            README.en.md) badge_label='tools' ;;
+        esac
+        badge_count=$(sed -nE 's|^\[!\[Tools\]\(https://img\.shields\.io/badge/'"$badge_label"'-([0-9]+)-[^)]+\)\].*$|\1|p' "$SCRIPT_DIR/$readme")
+        if [[ "$badge_count" != "$expected_count" ]]; then
+            fail "$readme 工具数量徽章应为 ${expected_count}（实际：${badge_count:-缺少}）"
+        fi
+
+        for file in "$@"; do
+            name=${file##*/}
+            grep -Fq "\`$name\`" "$SCRIPT_DIR/$readme" \
+                || fail "$readme 未登记工具：$name"
+        done
     done
 }
 
@@ -298,7 +313,7 @@ main() {
     else
         log_info "🔎 静态检查模式：跳过行为测试和 userscript 冒烟测试"
     fi
-    check_readme_inventory "${shell_files[@]}" "${userscript_files[@]}" "${config_files[@]}"
+    check_readme_inventory "${#shell_files[@]}" "${shell_files[@]}" "${userscript_files[@]}" "${config_files[@]}"
 
     if [[ "$CHECKED" -eq 0 ]]; then
         fail "仓库目录中没有可检查的 .sh 或 .user.js 文件：$SCRIPT_DIR"
