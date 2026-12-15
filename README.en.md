@@ -36,6 +36,16 @@ cd Shell_Tools && chmod +x ./*.sh
 ./shell_tools.sh --dashboard
 ```
 
+The launcher detects Linux, OpenWrt, macOS, and WSL, then shows only tools enabled on that platform. Direct scripts and the full `--list` catalog remain available. `--run` rejects tools not enabled on the detected platform. Detection alone never installs anything or changes configuration.
+
+```bash
+./shell_tools.sh --platform
+./shell_tools.sh --list --available
+./shell_tools.sh --diagnose
+```
+
+`--diagnose` is read-only: it runs router diagnostics on OpenWrt, a health snapshot on Linux/macOS/WSL, and platform inspection on native Windows Bash or an unknown system. OpenWrt still requires Bash; individual tools may require additional dependencies.
+
 ## 🏆 Why this toolbox?
 
 | ✨ Highlight | 🔧 How it works |

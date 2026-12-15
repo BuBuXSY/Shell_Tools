@@ -158,10 +158,15 @@ chmod +x ./*.sh
 ./cleanup_junk.sh
 ```
 
-交互式工具台会按系统、网络和只读巡检分类展示所有 Shell 脚本；有修改作用的命令会显示预览并要求确认：
+`shell_tools.sh` 是统一入口：自动识别 Linux、OpenWrt、macOS 和 WSL，菜单只显示当前平台启用的工具。原来的独立脚本仍可直接运行；`--list` 保留完整目录，`--run` 会拒绝在不适配的平台启动脚本。菜单中的修改类工具仍需确认；自动识别系统不会自动安装、升级或修改配置。
+
+`--diagnose` 只做只读检查：OpenWrt 走软路由诊断，Linux/macOS/WSL 走系统健康快照，Windows 原生 Bash 或未知平台仅做平台探测。OpenWrt 仍需先安装 Bash，其他依赖按工具而定。
 
 ```bash
 ./shell_tools.sh
+./shell_tools.sh --platform
+./shell_tools.sh --list --available
+./shell_tools.sh --diagnose
 ./shell_tools.sh --list
 ./shell_tools.sh --dashboard
 ./shell_tools.sh --dashboard --format json | jq .

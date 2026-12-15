@@ -52,13 +52,16 @@ usage() {
 
 用法:
   ./shell_tools.sh                    打开交互式工具台（需要终端）
-  ./shell_tools.sh --list             列出全部工具
+  ./shell_tools.sh --platform         输出检测到的平台
+  ./shell_tools.sh --list             列出全部已登记工具
+  ./shell_tools.sh --list --available 只列出当前平台支持的工具
+  ./shell_tools.sh --diagnose         自动选择当前平台的只读诊断
   ./shell_tools.sh --dashboard [--format text|json|markdown]  查看健康总览
   ./shell_tools.sh --watch [秒数]                实时刷新仪表盘
   ./shell_tools.sh --run SCRIPT -- [ARGS...]
   ./shell_tools.sh --help
 
---run 直接传递参数给指定脚本，适合自动化；只接受本仓库登记的脚本名。
+--run 只接受本仓库登记且适配当前平台的脚本名；参数原样传递。
 EOF
 }
 
@@ -73,9 +76,49 @@ find_script() {
     return 1
 }
 
+# Keep detection separate from dispatch so release-file and kernel variants
+# can be tested without changing host files.
+classify_platform() {
+    case "$1" in
+        Darwin) printf 'macos\n' ;;
+        Linux)
+            if [[ -f "$3/openwrt_release" ]] ||
+                grep -Eq '^ID=("openwrt"|openwrt)$' "$3/os-release" 2>/dev/null; then
+                printf 'openwrt\n'
+            else
+                case "$2" in
+                    *[Mm]icrosoft*|*[Ww][Ss][Ll]*) printf 'wsl\n' ;;
+                    *) printf 'linux\n' ;;
+                esac
+            fi ;;
+        MINGW*|MSYS*|CYGWIN*) printf 'windows\n' ;;
+        *) printf 'unknown\n' ;;
+    esac
+}
+
+detect_platform() {
+    local os kernel=''
+    os=$(uname -s 2>/dev/null || true)
+    if [[ "$os" == Linux ]]; then kernel=$(uname -r 2>/dev/null || true); fi
+    classify_platform "$os" "$kernel" /etc
+}
+
+supports_tool() {
+    case "$1:$2" in
+        *:platform_check.sh|linux:*) return 0 ;;
+        macos:system_health_snapshot.sh|openwrt:system_health_snapshot.sh|wsl:system_health_snapshot.sh) return 0 ;;
+        macos:disk_usage_analyzer.sh|macos:ssl_cert_monitor.sh|macos:cleanup_junk.sh) return 0 ;;
+        openwrt:router_diagnostics.sh|openwrt:update_frp.sh|openwrt:cleanup_junk.sh) return 0 ;;
+        macos:enhanced-doh-test.sh|openwrt:enhanced-doh-test.sh|wsl:enhanced-doh-test.sh) return 0 ;;
+        macos:shell_tools_lint.sh|wsl:shell_tools_lint.sh|wsl:disk_usage_analyzer.sh) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
 list_scripts() {
-    local i
+    local platform=${1:-} i
     for i in "${!SCRIPTS[@]}"; do
+        if [[ -n "$platform" ]] && ! supports_tool "$platform" "${SCRIPTS[$i]}"; then continue; fi
         printf '%s\t%s\t%s\t%s\n' "${CATEGORIES[$i]}" "${RISKS[$i]}" "${SCRIPTS[$i]}" "${LABELS[$i]}"
     done
 }
@@ -274,19 +317,20 @@ run_selected() {
 }
 
 interactive_menu() {
-    local filter=all input i count visible=()
+    local platform=$1 filter=all input i count visible=()
     if [[ ! -t 0 || ! -t 1 ]]; then
         printf '交互式工具台需要终端；自动化可使用 --list 或 --run。\n' >&2
         return 2
     fi
     while :; do
-        dashboard
-        printf '\n%s%sShell_Tools 工具台%s  分类: %s\n' "$ST_UI_CYAN" "$ST_UI_BOLD" "$ST_UI_RESET" "$filter"
+        case "$platform" in linux|openwrt|macos|wsl) dashboard ;; esac
+        printf '\n%s%sShell_Tools 工具台%s  平台: %s  分类: %s\n' "$ST_UI_CYAN" "$ST_UI_BOLD" "$ST_UI_RESET" "$platform" "$filter"
         printf '序号  类型  工具 / 脚本\n'
         visible=()
         count=0
         for i in "${!SCRIPTS[@]}"; do
             [[ "$filter" == all || "${CATEGORIES[$i]}" == "$filter" ]] || continue
+            supports_tool "$platform" "${SCRIPTS[$i]}" || continue
             visible+=("$i")
             count=$((count + 1))
             if [[ "${RISKS[$i]}" == change ]]; then
@@ -295,6 +339,7 @@ interactive_menu() {
                 printf '%2d    %s只读%s  %s · %s\n' "$count" "$ST_UI_GREEN" "$ST_UI_RESET" "${LABELS[$i]}" "${SCRIPTS[$i]}"
             fi
         done
+        if (( count == 0 )); then printf '这一类没有适配当前平台的工具。\n'; fi
         printf '\n分类: a 全部 | s 系统 | n 网络/DNS | i 只读巡检 | q 退出\n'
         read -r -p '选择序号或分类: ' input || return 0
         case "$input" in
@@ -312,8 +357,28 @@ interactive_menu() {
     done
 }
 
+diagnostic_script() {
+    case "$1" in
+        linux|macos|wsl) printf 'system_health_snapshot.sh\n' ;;
+        openwrt) printf 'router_diagnostics.sh\n' ;;
+        *) printf 'platform_check.sh\n' ;;
+    esac
+}
+
+dispatch_tool() {
+    local platform=$1 name=$2
+    shift 2
+    if ! supports_tool "$platform" "$name"; then
+        printf '当前平台 (%s) 未启用工具 %s；可用工具请查看 --list --available。\n' "$platform" "$name" >&2
+        return 2
+    fi
+    local script="$SCRIPT_DIR/$name"
+    if [[ -x "$script" ]]; then exec "$script" "$@"; fi
+    exec "$(script_shell "$script")" "$script" "$@"
+}
+
 main() {
-    local index dashboard_format=text
+    local index platform dashboard_format=text
     local script_count=${#SCRIPTS[@]} registry_count
     for registry_count in "${#CATEGORIES[@]}" "${#RISKS[@]}" "${#LABELS[@]}"; do
         if (( script_count != registry_count )); then
@@ -321,10 +386,20 @@ main() {
             return 1
         fi
     done
+    platform=$(detect_platform)
     case "${1:-}" in
-        '') interactive_menu ;;
+        '') interactive_menu "$platform" ;;
         -h|--help) [[ $# -eq 1 ]] || return 2; usage ;;
-        --list) [[ $# -eq 1 ]] || return 2; list_scripts ;;
+        --platform) [[ $# -eq 1 ]] || return 2; printf '%s\n' "$platform" ;;
+        --list)
+            if [[ $# -eq 1 ]]; then list_scripts
+            elif [[ $# -eq 2 && "$2" == --available ]]; then list_scripts "$platform"
+            else usage >&2; return 2
+            fi ;;
+        --diagnose)
+            shift
+            [[ "${1:-}" != -- ]] || shift
+            dispatch_tool "$platform" "$(diagnostic_script "$platform")" "$@" ;;
         --dashboard)
             [[ $# -le 3 ]] || { usage >&2; return 2; }
             if [[ "${2:-}" == --format ]]; then
@@ -344,9 +419,7 @@ main() {
             index=$(find_script "$2") || { printf '未知脚本: %s\n' "$2" >&2; return 2; }
             shift 2
             [[ "${1:-}" != -- ]] || shift
-            local script="$SCRIPT_DIR/${SCRIPTS[$index]}"
-            if [[ -x "$script" ]]; then exec "$script" "$@"; fi
-            exec "$(script_shell "$script")" "$script" "$@" ;;
+            dispatch_tool "$platform" "${SCRIPTS[$index]}" "$@" ;;
         *) usage >&2; return 2 ;;
     esac
 }

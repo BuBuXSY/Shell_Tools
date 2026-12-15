@@ -94,6 +94,70 @@ setup() {
 @test "toolbox runs a registered shell script without its executable bit" {
     cp "$REPO_ROOT/shell_tools.sh" "$BATS_TEST_TMPDIR/"
     printf '#!/bin/sh\nexit 17\n' > "$BATS_TEST_TMPDIR/update_frp.sh"
-    run bash "$BATS_TEST_TMPDIR/shell_tools.sh" --run update_frp.sh
+    run bash -c '
+        source "$1"
+        detect_platform() { echo linux; }
+        main --run update_frp.sh
+    ' bash "$BATS_TEST_TMPDIR/shell_tools.sh"
     [ "$status" -eq 17 ]
+}
+
+@test "toolbox detects Linux OpenWrt macOS WSL and Windows separately" {
+    run bash -c '
+        source "$1"
+        printf "ID=ubuntu\n" > "$2/os-release"
+        classify_platform Linux 6.8 "$2"
+        classify_platform Linux 6.6-microsoft-standard-WSL2 "$2"
+        printf "ID=\"openwrt\"\n" > "$2/os-release"
+        classify_platform Linux 6.6 "$2"
+        rm "$2/os-release"
+        touch "$2/openwrt_release"
+        classify_platform Linux 6.6 "$2"
+        classify_platform Darwin 25.0 "$2"
+        classify_platform MINGW64_NT-10.0 3.5 "$2"
+        classify_platform FreeBSD 14 "$2"
+    ' bash "$REPO_ROOT/shell_tools.sh" "$BATS_TEST_TMPDIR"
+    [ "$status" -eq 0 ]
+    [ "$output" = $'linux\nwsl\nopenwrt\nopenwrt\nmacos\nwindows\nunknown' ]
+}
+
+@test "toolbox filters tools and blocks Linux-only dispatch on another OS" {
+    run bash -c '
+        source "$1"
+        detect_platform() { echo openwrt; }
+        main --list --available
+    ' bash "$REPO_ROOT/shell_tools.sh"
+    [ "$status" -eq 0 ]
+    [[ "$output" == *"update_frp.sh"* ]]
+    [[ "$output" != *"kernel_optimization.sh"* ]]
+    run bash -c '
+        source "$1"
+        detect_platform() { echo macos; }
+        main --run update_frp.sh -- --help
+    ' bash "$REPO_ROOT/shell_tools.sh"
+    [ "$status" -eq 2 ]
+    [[ "$output" == *"未启用工具 update_frp.sh"* ]]
+}
+
+@test "toolbox dispatches read-only diagnostics and preserves arguments" {
+    cp "$REPO_ROOT/shell_tools.sh" "$BATS_TEST_TMPDIR/"
+    local script platform expected
+    for script in platform_check.sh system_health_snapshot.sh router_diagnostics.sh; do
+        printf '#!/bin/bash\nprintf "%%s\\n" "${0##*/}" "$@"\n' > "$BATS_TEST_TMPDIR/$script"
+    done
+    for platform in linux openwrt macos wsl windows unknown; do
+        case "$platform" in
+            linux|macos|wsl) expected=system_health_snapshot.sh ;;
+            openwrt) expected=router_diagnostics.sh ;;
+            *) expected=platform_check.sh ;;
+        esac
+        run bash -c '
+            source "$1"
+            fixture_platform=$2
+            detect_platform() { printf "%s\n" "$fixture_platform"; }
+            main --diagnose -- --sample "two words"
+        ' bash "$BATS_TEST_TMPDIR/shell_tools.sh" "$platform"
+        [ "$status" -eq 0 ]
+        [ "$output" = "$expected"$'\n--sample\ntwo words' ]
+    done
 }
