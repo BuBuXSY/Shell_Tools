@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "inventory": "hosts.json",
+  "group": "lab",
+  "state_dir": "~/.local/state/shellbento/lab",
+  "jobs": 3,
+  "timeout": 12,
+  "disk_warn": 90,
+  "memory_warn": 90,
+  "confirm_runs": 2,
+  "max_gap_minutes": 90
+}
