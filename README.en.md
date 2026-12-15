@@ -161,6 +161,8 @@ Reports confirm a state after **two consecutive observations** by default. The f
 - **Linux systemd user timer:** review the [service](examples/scheduling/shellbento-fleet.service) and [timer](examples/scheduling/shellbento-fleet.timer), check local paths, then copy them into `~/.config/systemd/user/` and manually reload and enable the timer. It runs twice an hour; read events in the user journal. To stop: `systemctl --user disable --now shellbento-fleet.timer`.
 - **cron / OpenWrt cron:** adapt the [cron example](examples/scheduling/crontab.example) to local absolute paths and rotate the local log. An OpenWrt controller needs Python 3 and OpenSSH; a router being observed does not need Python for its snapshot. Remove the cron line to stop.
 
+📊 Connect existing health reports to monitoring: [Prometheus textfile export](docs/prometheus.md).
+
 ## 🏆 Why this toolbox?
 
 | ✨ Highlight | 🔧 How it works |

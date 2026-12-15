@@ -166,6 +166,8 @@ python3 lib/fleet_schedule.py --config "$HOME/.config/shellbento/fleet-schedule.
 - **Linux systemd 用户定时器**：审阅 [service](examples/scheduling/shellbento-fleet.service) 和 [timer](examples/scheduling/shellbento-fleet.timer)，核对 Python、仓库与配置路径后，由操作者复制到 `~/.config/systemd/user/`，手动重载并启用。每半小时采集，事件可在用户 journal 读取。停止用 `systemctl --user disable --now shellbento-fleet.timer`。
 - **cron / OpenWrt cron**：参考 [cron 示例](examples/scheduling/crontab.example) 填实际绝对路径，使用本地日志，注意定期轮换。OpenWrt 作为控制端需要 Python 3 和 OpenSSH 客户端；只作为被巡检端不需要额外安装 Python。删除对应 cron 行即可停止。
 
+📊 将现有巡检 JSON 接入监控：[Prometheus 指标导出](docs/prometheus.md)。
+
 ## 🏆 三大亮点
 
 | 亮点 | 怎么做到的 |

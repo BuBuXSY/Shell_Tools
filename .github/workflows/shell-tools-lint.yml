@@ -66,6 +66,11 @@ jobs:
           .\optimize_windows.ps1 -Snapshot | Out-File -Encoding utf8 $lastSnapshot
           python .\lib\snapshot_compare.py $firstSnapshot $lastSnapshot
           if ($LASTEXITCODE -ne 0) { throw 'Windows health snapshot comparison failed.' }
+          $metricFile = Join-Path $env:RUNNER_TEMP 'bento-health.prom'
+          python .\lib\prometheus_export.py $lastSnapshot --host-id windows-ci --output $metricFile
+          if ($LASTEXITCODE -ne 0 -or -not (Select-String -Quiet -LiteralPath $metricFile -Pattern '^shellbento_snapshot_timestamp_seconds\{host_id="windows-ci"\} [0-9]+$')) {
+            throw 'Windows Prometheus snapshot export failed.'
+          }
           $after = & powercfg.exe /getactivescheme
           if ($LASTEXITCODE -ne 0 -or ($before -join ' ') -ne ($after -join ' ')) {
             throw 'The active power scheme could not be verified unchanged.'
