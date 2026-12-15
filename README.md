@@ -182,7 +182,7 @@ Windows 在 PowerShell 运行 `.\setup_terminal.ps1`，可勾选 WinGet 安装 F
 ## ⚡ 快速开始
 
 <p align="center">
-  <img src="assets/shell-tools-wave.svg" alt="ShellBento animated terminal wave" width="100%" />
+  <img src="assets/shellbento-wave.svg" alt="ShellBento animated terminal wave" width="100%" />
 </p>
 
 > ✨ **酷炫但不打扰自动化**：终端模式可以显示 spinner、步骤条和颜色；JSON/CSV、cron、管道输出保持干净，动画只写入 stderr。GitHub 会播放上方 SVG 的波形动画，旧版客户端仍可看到静态标题。
