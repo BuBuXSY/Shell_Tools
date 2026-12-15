@@ -150,6 +150,8 @@ sudo ./system_self_heal.sh --rollback BACKUP_ID
 
 控制端需要 Python 3 和 OpenSSH（Windows 可用 WSL）；每台被查主机需要已部署默认位置的 ShellBento（`~/.local/share/ShellBento`）。新模式只调用固定的 JSON 快照，不部署文件、不提权、不接受新主机密钥、不发现或扫描其它主机。最多 64 台，默认 3 路并发、每台 12 秒。缺数据、超时和失败单列；退出码 0 为预览正常或全部健康、1 为存在异常或缺数据、2 为参数/清单错误。默认内存和系统盘阈值均为 90%；比较前后需保持同一设备 ID 和阈值。状态仅写报告，不自动推送或修复。旧 `--host` 用法不变。
 
+📊 将现有巡检 JSON 接入监控：[Prometheus 指标导出](docs/prometheus.md)。
+
 ## 🏆 三大亮点
 
 | 亮点 | 怎么做到的 |

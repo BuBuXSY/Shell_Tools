@@ -145,6 +145,8 @@ Copy the [example inventory](examples/hosts.example.json) to your own `hosts.jso
 
 The controller needs Python 3 and OpenSSH (WSL works for Windows). Each selected host needs a ShellBento checkout at the default path, `~/.local/share/ShellBento`. This mode only runs the fixed JSON health snapshot. It does not deploy files, elevate privileges, accept new host keys, or discover other hosts. An inventory can contain up to 64 hosts, with three concurrent sessions and a 12-second per-host timeout by default. Exit codes: 0 for a valid plan or all healthy, 1 for an issue or unavailable reading, 2 for bad input. The default memory and system-disk thresholds are 90%. Use the same host IDs and thresholds when comparing. No automatic notifications or repairs are enabled; the legacy `--host` mode remains unchanged.
 
+📊 Connect existing health reports to monitoring: [Prometheus textfile export](docs/prometheus.md).
+
 ## 🏆 Why this toolbox?
 
 | ✨ Highlight | 🔧 How it works |
