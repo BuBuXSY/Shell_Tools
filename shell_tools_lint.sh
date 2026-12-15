@@ -214,6 +214,20 @@ check_userscript_smoke() {
     fi
 }
 
+check_powershell_smoke() {
+    local test_file="$SCRIPT_DIR/tests/adaptive_windows_smoke.ps1"
+    [[ -f "$test_file" ]] || return 0
+    if ! command -v pwsh >/dev/null 2>&1; then
+        log_warn "未安装 pwsh，跳过 Windows 优化器的模拟测试"
+        return 0
+    fi
+    if POWERSHELL_TELEMETRY_OPTOUT=1 pwsh -NoLogo -NoProfile -NonInteractive -File "$test_file"; then
+        log_ok "Windows 优化器模拟测试通过"
+    else
+        fail "Windows 优化器模拟测试失败"
+    fi
+}
+
 check_shell_behavior() {
     local test_files=()
     shopt -s nullglob
@@ -311,6 +325,7 @@ main() {
 
     if [[ "$STATIC_ONLY" -eq 0 ]]; then
         check_userscript_smoke
+        check_powershell_smoke
         check_shell_behavior
     else
         log_info "🔎 静态检查模式：跳过行为测试和 userscript 冒烟测试"

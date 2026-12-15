@@ -54,6 +54,34 @@ cd ShellBento
 ./shell_tools.sh --dashboard
 ```
 
+### 🧭 按设备优化（默认只读）
+
+在菜单按 `o` 或运行 `./shell_tools.sh --optimize`。工具以这台设备的 CPU、内存、磁盘、平台和可用组件生成建议；不联网跑测速，不把缺失指标当成 0，默认不修改任何设置。Windows 原生在 PowerShell 运行 `.\optimize_windows.ps1`，可检查电源方案、磁盘、内存和启动项数量。
+
+| 平台 | 首批可应用的项目 | 防误改与撤销 |
+|---|---|---|
+| 📡 OpenWrt | 调已有且已启用的单个 SQM 队列的下载/上传速率 | 不启用新队列、不改防火墙/分流；需自测带宽后填值，运行时检查配置和队列，验证失败尝试恢复 |
+| 🐧 Linux | 切换现有 TuneD 到 `balanced` 或筛选后的本机推荐配置 | 不安装/启动 TuneD、不叠加 sysctl；WSL/容器不执行主机调优；保留旧配置并验证 |
+| 🍎 macOS | 开启本用户 Finder 路径栏 | 属于使用偏好，不是跑分优化；不强制重启 Finder；原值缺失时撤销会移除自加的值 |
+| 🪟 Windows | 切换到本机已有的「平衡」电源方案 | 不新建电源方案、不处理 Defender、更新、启动项或卸载应用；可还原旧方案 |
+
+```bash
+./shell_tools.sh --optimize                   # 先读本机基线
+./shell_tools.sh --optimize --tuned balanced  # 仅预览
+./shell_tools.sh --optimize --finder-pathbar  # 仅预览
+# OpenWrt 示例值，不是推荐值；替换为实测结果和本机具名队列。
+./shell_tools.sh --optimize --sqm wan --download-kbps 90000 --upload-kbps 9000
+```
+
+确认单项操作后才追加 `--apply`，在终端输入 `APPLY`。OpenWrt 调整前保留局域网或控制台访问；同一台有线设备对比满载延迟与吞吐。要撤销，先运行 `./shell_tools.sh --optimize --restore <输出的备份目录>` 预览，再追加 `--apply`。已被其他软件改过的值不会强行覆盖。
+
+```powershell
+.\optimize_windows.ps1                    # 读取基线
+.\optimize_windows.ps1 -Balanced          # 仅预览
+.\optimize_windows.ps1 -Balanced -Apply   # PowerShell 询问后应用
+# 撤销：.\optimize_windows.ps1 -Restore <输出的备份文件> -Apply
+```
+
 ### 🖥️ 新机终端向导
 
 Linux / macOS / WSL：在 ShellBento 工具台按 `t`，或运行 `./shell_tools.sh --setup-terminal`。单独勾选 Fastfetch、Pokemonsay、Oh My Zsh 和 Starship，核对计划后才安装。

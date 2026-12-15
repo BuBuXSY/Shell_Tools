@@ -50,7 +50,10 @@ SH
 fake_dependency_path() {
     toolbin="$BATS_TEST_TMPDIR/system-bin"
     mkdir -p "$toolbin"
-    for cmd in uname id mkdir grep; do ln -s "$(command -v "$cmd")" "$toolbin/$cmd"; done
+    for cmd in id mkdir; do ln -s "$(command -v "$cmd")" "$toolbin/$cmd"; done
+    printf '#!/bin/sh\nprintf "Linux\\n"\n' > "$toolbin/uname"
+    printf '#!/bin/sh\nexit 1\n' > "$toolbin/grep"
+    chmod +x "$toolbin/uname" "$toolbin/grep"
     cat >"$toolbin/apt-get" <<'SH'
 #!/bin/sh
 printf '%s\n' "$*" >> "$DEPS_LOG"

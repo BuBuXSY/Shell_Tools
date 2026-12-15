@@ -59,6 +59,7 @@ usage() {
   ./shell_tools.sh --list --available 只列出当前平台支持的工具
   ./shell_tools.sh --diagnose         自动选择当前平台的只读诊断
   ./shell_tools.sh --doctor [SCRIPT]  检查工具的平台、文件与基础依赖
+  ./shell_tools.sh --optimize         读取本机配置并列优化计划
   ./shell_tools.sh --setup-terminal   可选新机终端配置向导
   ./shell_tools.sh --dashboard [--format text|json|markdown]  查看健康总览
   ./shell_tools.sh --watch [秒数]                实时刷新仪表盘
@@ -365,11 +366,15 @@ interactive_menu() {
             fi
         done
         if (( count == 0 )); then printf '这一类没有适配当前平台的工具。\n'; fi
-        printf '\n🧰 a 全部   ⚙️  s 系统   🌐 n 网络 / DNS   🔎 i 巡检\n🩺 d 运行前检查   🚪 q 退出\n'
+        printf '\n🧰 a 全部   ⚙️  s 系统   🌐 n 网络 / DNS   🔎 i 巡检\n🩺 d 运行前检查   🧭 o 自适应优化   🚪 q 退出\n'
         case "$platform" in linux|macos|wsl) printf '✨ t 新机终端向导（可选）\n' ;; esac
         read -r -p '选择序号或分类: ' input || return 0
         case "$input" in
             q|Q) return 0 ;;
+            o|O)
+                bash "$SCRIPT_DIR/lib/adaptive_optimize.sh" "$platform" || true
+                read -r -p '↩️  按 Enter 返回工具台...' input || return 0
+                continue ;;
             d|D)
                 doctor_report "$platform"
                 read -r -p '↩️  按 Enter 返回工具台...' input || return 0
@@ -532,6 +537,9 @@ main() {
                 windows) printf 'Windows 原生终端请用 PowerShell 运行 .\\setup_terminal.ps1。\n'; return 2 ;;
                 *) printf '当前平台未启用终端向导：%s\n' "$platform" >&2; return 2 ;;
             esac ;;
+        --optimize)
+            shift
+            exec bash "$SCRIPT_DIR/lib/adaptive_optimize.sh" "$platform" "$@" ;;
         --doctor)
             if [[ $# -gt 2 || ( $# -eq 2 && -z "$2" ) ]]; then usage >&2; return 2; fi
             doctor_report "$platform" "${2:-}" ;;

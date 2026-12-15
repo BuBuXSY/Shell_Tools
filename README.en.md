@@ -65,6 +65,17 @@ From the ShellBento menu, press `d` for readiness checks or `t` for the optional
 
 `--diagnose` is read-only: it runs router diagnostics on OpenWrt, a health snapshot on Linux/macOS/WSL, and platform inspection on native Windows Bash or an unknown system. OpenWrt still requires Bash; individual tools may require additional dependencies.
 
+### 🧭 Device-aware optimization (read-only by default)
+
+Press `o` or run `./shell_tools.sh --optimize`. It reads local CPU, memory, storage, and platform capabilities; it does not benchmark the Internet or change settings by default.
+
+- 📡 **OpenWrt:** preview or adjust the rates on one already enabled, named CAKE/fq_codel SQM queue. Use wired measurements for both rate inputs; there is no guessed bandwidth. It leaves firewall/offload policy untouched, keeps a backup, and attempts recovery if configuration or queue verification fails.
+- 🐧 **Linux:** preview or apply `balanced` or an eligible hardware-recommended TuneD profile. No extra sysctl changes, dependency installs, or host tuning from WSL/containers.
+- 🍎 **macOS:** enable the current user's Finder path bar as a reversible usability preference, not a performance claim.
+- 🪟 **Windows:** `.\optimize_windows.ps1` inspects the device and available power plans. `-Balanced -Apply` switches only to an existing Balanced plan after confirmation, saving the previous plan. No services, updates, startup entries, or apps are disabled.
+
+For Bash, add `--apply` to a single selected action and enter `APPLY`. Use `--optimize --restore <backup-directory>` to preview undo; add `--apply` to confirm. The Windows undo command is `.\optimize_windows.ps1 -Restore <backup-file> -Apply`. Restore refuses settings that changed after the backup. For router changes, stay connected over LAN or console and compare loaded latency and throughput before/after.
+
 ### 🖥️ Optional terminal setup
 
 Use `t` in the toolbox or `./shell_tools.sh --setup-terminal` on Linux, macOS, or WSL. Select Fastfetch, Pokemonsay, Oh My Zsh, or Starship independently. Explicit switches only preview unless you add `--apply`.
