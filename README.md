@@ -134,6 +134,22 @@ sudo ./system_self_heal.sh --rollback BACKUP_ID
 
 只接受已运行的 TuneD、本机确实推荐 `balanced`、且原配置可验证的情况。应用与回滚都要在终端输入 `APPLY`。执行前保存配置名和意图，执行后检查生效状态，再跑一次只读巡检。验证失败时尝试恢复；有额外变更则不覆盖。最近一次事务以外的备份只供审阅，不允许直接恢复。审计在本机管理员私有目录 `/root/.shellbento-self-heal/audit.jsonl`，记录主机名、时间、版本、变更和结果，不上传。没有安装服务、扫描远端或自动清理。
 
+
+## 🌐 多主机只读巡检
+
+从 [主机清单示例](examples/hosts.example.json) 复制自己的 `hosts.json`。只登记你有权检查的主机；`ssh_alias` 使用已配置、已核对主机指纹的 OpenSSH 别名。清单只放 ID、别名和分组，不放密码、私钥或命令。
+
+```bash
+# 离线预览：验证清单与分组，不建立连接
+./remote_inspection.sh --inventory hosts.json --group lab
+# 显式选择一个分组后开始，只读采集到本地 JSON
+./remote_inspection.sh --inventory hosts.json --collect --group lab --jobs 3 --format json > health-before.json
+# 对比历史结果，区分新异常、重复异常与恢复
+./remote_inspection.sh --inventory hosts.json --collect --group lab --baseline health-before.json --format csv
+```
+
+控制端需要 Python 3 和 OpenSSH（Windows 可用 WSL）；每台被查主机需要已部署默认位置的 ShellBento（`~/.local/share/ShellBento`）。新模式只调用固定的 JSON 快照，不部署文件、不提权、不接受新主机密钥、不发现或扫描其它主机。最多 64 台，默认 3 路并发、每台 12 秒。缺数据、超时和失败单列；退出码 0 为预览正常或全部健康、1 为存在异常或缺数据、2 为参数/清单错误。默认内存和系统盘阈值均为 90%；比较前后需保持同一设备 ID 和阈值。状态仅写报告，不自动推送或修复。旧 `--host` 用法不变。
+
 ## 🏆 三大亮点
 
 | 亮点 | 怎么做到的 |
