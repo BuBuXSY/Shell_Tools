@@ -113,6 +113,22 @@ Capture twice on the same device under comparable workloads. Collection does not
 
 In the Windows checkout, run `.\optimize_windows.ps1 -Snapshot | Out-File -Encoding utf8 before.json`, then repeat for `after.json`. Compare with `py -3 .\lib\snapshot_compare.py before.json after.json` (or use `python`). Missing readings are `n/a`, not zero. These are observations, not a performance benchmark; measure SQM loaded latency and throughput separately.
 
+
+## 🩹 Local maintenance workflow (first supported action)
+
+Inspection is read-only by default. The v1 JSON reports a severity and stable issue codes. Unavailable service counts are `null`, not zero. By default a completed scan exits 0; with `--strict`, warnings or missing readings exit 1 and critical issues exit 3. Bad arguments exit 2, blocked actions exit 3, and transaction, validation, or audit failures exit 4.
+
+```bash
+./shell_tools.sh --run system_self_heal.sh -- --plan --format json
+./shell_tools.sh --run system_self_heal.sh -- --workflow tuned-balanced
+# Only apply in a native Linux maintenance window:
+sudo ./system_self_heal.sh --workflow tuned-balanced --apply
+# Preview undo with the reported backup ID before adding --apply.
+sudo ./system_self_heal.sh --rollback BACKUP_ID
+```
+
+The action requires running TuneD, a verified original profile, and a local recommendation of `balanced`. Apply and undo both require typing `APPLY` in a terminal. ShellBento records intent before changing the profile, verifies it afterward, and checks resource status again. It attempts recovery on verification failure but will not overwrite an intervening change. Only the latest transaction can be undone. The private local log `/root/.shellbento-self-heal/audit.jsonl` records hostname, timestamp, version, change, and outcome; nothing is uploaded. This workflow does not install services, inspect remote hosts, or delete files.
+
 ## 🏆 Why this toolbox?
 
 | ✨ Highlight | 🔧 How it works |
