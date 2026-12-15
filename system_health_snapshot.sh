@@ -11,6 +11,18 @@ set -u -o pipefail
 
 LOAD_NUMBER_RE='^[0-9]+([.][0-9]+)?$'
 
+# Comparing saved files is separate from hardware collection; OpenWrt does not
+# need Python to capture a snapshot.
+if [[ "${1:-}" == --compare ]]; then
+    if (( $# != 3 )); then printf '%s\n' 'Usage: --compare BEFORE.json AFTER.json' >&2; exit 2; fi
+    helper="$(dirname -- "${BASH_SOURCE[0]}")/lib/snapshot_compare.py"
+    if [[ ! -r "$helper" ]] || ! command -v python3 >/dev/null 2>&1; then
+        printf '%s\n' 'Snapshot comparison requires Python 3 and a full ShellBento checkout.' >&2
+        exit 2
+    fi
+    exec python3 "$helper" -- "$2" "$3"
+fi
+
 FORMAT=text
 STRICT=false
 LOAD_WARN=${LOAD_WARN:-0}
@@ -28,6 +40,7 @@ usage() {
 用法: ./system_health_snapshot.sh [--format text|json] [--strict] [--no-color] [--color=auto|always|never]
 
 选项:
+      --compare BEFORE AFTER  对比两个本地 JSON（需要 Python 3 和完整仓库）
   -f, --format FORMAT     输出 text（默认）或 json
       --strict            有告警、缺失数据或检查失败时返回 1
       --load-warn N       1 分钟负载告警阈值（0 表示关闭）
@@ -87,6 +100,21 @@ warn() { WARNINGS+=("$1"); [[ "$FORMAT" == text ]] && st_warn "$1" || true; }
 json_escape() { local v=$1; v=${v//\\/\\\\}; v=${v//\"/\\\"}; v=${v//$'\n'/\\n}; v=${v//$'\r'/\\r}; v=${v//$'\t'/\\t}; printf '%s' "$v"; }
 read_first() { [[ -r "$1" ]] && IFS= read -r REPLY < "$1" || return 1; }
 
+platform=unknown
+case "$(uname -s)" in
+    Darwin) platform=macos ;;
+    Linux)
+        if [[ -r /etc/openwrt_release ]] || grep -Eq '^ID=("openwrt"|openwrt)$' /etc/os-release 2>/dev/null; then
+            platform=openwrt
+        else
+            case "$(uname -r)" in
+                *[Mm]icrosoft*|*[Ww][Ss][Ll]*) platform=wsl ;;
+                *) platform=linux ;;
+            esac
+        fi ;;
+esac
+captured_at=$(date -u '+%Y-%m-%dT%H:%M:%SZ' 2>/dev/null || true)
+
 uptime_seconds=null; load1=null; load5=null; load15=null; mem_total_kb=null; mem_available_kb=null; memory_used_percent=null
 if [[ "$(uname -s)" == Darwin && "$PROC_ROOT" == /proc ]]; then
     boot_epoch=$(sysctl -n kern.boottime 2>/dev/null | sed -n 's/.*sec = \([0-9]*\).*/\1/p' || true)
@@ -125,14 +153,32 @@ inodes=$(df -Pi -x tmpfs -x devtmpfs 2>/dev/null | tail -n +2 || true)
 while read -r _ _ _ _ used mount; do [[ "$used" =~ ^[0-9]+%$ ]] && (( ${used%%%} >= DISK_WARN_PERCENT )) && warn "磁盘 $mount 使用率 $used 达到阈值"; done <<< "$disk"
 while read -r _ _ _ _ used mount; do [[ "$used" =~ ^[0-9]+%$ ]] && (( ${used%%%} >= INODE_WARN_PERCENT )) && warn "inode $mount 使用率 $used 达到阈值"; done <<< "$inodes"
 ports=''
-if command -v ss >/dev/null 2>&1; then ports=$(ss -H -ltn 2>/dev/null | wc -l | tr -d ' ' || true)
-elif command -v lsof >/dev/null 2>&1; then ports=$(lsof -nP -iTCP -sTCP:LISTEN 2>/dev/null | awk 'NR>1 {count++} END {print count+0}' || true)
+if command -v ss >/dev/null 2>&1; then
+    ports=$(ss -H -ltn 2>/dev/null | wc -l | tr -d '[:space:]') || { ports=''; warn "无法查询 TCP 监听数"; }
+elif command -v lsof >/dev/null 2>&1; then
+    # lsof can return non-zero when no visible matches; do not assume zero.
+    ports=$(lsof -nP -iTCP -sTCP:LISTEN 2>/dev/null | awk 'NR>1 {count++} END {print count+0}') ||
+        { ports=''; warn "无法确认 TCP 监听数"; }
 else warn "缺少 ss/lsof，跳过监听端口统计"; fi
 services=''
-if command -v systemctl >/dev/null 2>&1; then services=$(systemctl --no-legend --state=failed --type=service 2>/dev/null | wc -l | tr -d ' ' || true); else warn "缺少 systemctl，跳过失败服务统计"; fi
+if command -v systemctl >/dev/null 2>&1; then
+    services=$(systemctl --no-legend --no-pager --state=failed --type=service 2>/dev/null | wc -l | tr -d '[:space:]') ||
+        { services=''; warn "无法查询 systemd 失败服务"; }
+else warn "缺少 systemctl，跳过失败服务统计"; fi
+
+# -k fixes the unit on GNU, BSD, and BusyBox df. Only collect numbers, not device names.
+root_total=null; root_free=null; root_used=null
+if root_line=$(LC_ALL=C df -Pk / 2>/dev/null | awk 'NR==2 {print $2, $4, $5}'); then
+    read -r total free used <<< "$root_line"
+    if [[ "$total" =~ ^[1-9][0-9]*$ && "$free" =~ ^(0|[1-9][0-9]*)$ && "$used" =~ ^(0|[1-9][0-9]*)%$ ]]; then
+        root_total=$total; root_free=$free; root_used=${used%%%}
+    fi
+fi
+[[ "$root_total" != null ]] || warn "无法读取根分区容量"
 
 if [[ "$FORMAT" == json ]]; then
-    printf '{"uptime_seconds":%s,"load":{"1m":%s,"5m":%s,"15m":%s},"memory_kb":{"total":%s,"available":%s,"used_percent":%s},"listening_tcp_ports":%s,"failed_services":%s,"warnings":[' "$uptime_seconds" "$load1" "$load5" "$load15" "$mem_total_kb" "$mem_available_kb" "$memory_used_percent" "${ports:-null}" "${services:-null}"
+    printf '{"schema_version":1,"platform":"%s","captured_at":"%s","system_disk_kb":{"total":%s,"available":%s,"used_percent":%s},' "$platform" "$captured_at" "$root_total" "$root_free" "$root_used"
+    printf '"uptime_seconds":%s,"load":{"1m":%s,"5m":%s,"15m":%s},"memory_kb":{"total":%s,"available":%s,"used_percent":%s},"listening_tcp_ports":%s,"failed_services":%s,"warnings":[' "$uptime_seconds" "$load1" "$load5" "$load15" "$mem_total_kb" "$mem_available_kb" "$memory_used_percent" "${ports:-null}" "${services:-null}"
     for i in "${!WARNINGS[@]}"; do (( i )) && printf ','; printf '"%s"' "$(json_escape "${WARNINGS[i]}")"; done
     printf ']}\n'
 else

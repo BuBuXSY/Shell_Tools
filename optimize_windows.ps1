@@ -3,7 +3,8 @@
 param(
     [switch]$Balanced,
     [string]$Restore,
-    [switch]$Apply
+    [switch]$Apply,
+    [switch]$Snapshot
 )
 
 $ErrorActionPreference = 'Stop'
@@ -99,7 +100,43 @@ function Show-HardwarePlan {
     Write-Host 'No services, antivirus, updates, application removals, or startup items are changed.'
 }
 
+function Show-HealthSnapshot {
+    $warnings = @()
+    $disk = Read-Cim Win32_LogicalDisk ("DeviceID='{0}'" -f $env:SystemDrive) | Select-Object -First 1
+    $os = Read-Cim Win32_OperatingSystem | Select-Object -First 1
+    $diskValues = @{ total=$null; available=$null; used_percent=$null }
+    $memoryValues = @{ total=$null; available=$null; used_percent=$null }
+    if ($disk -and $disk.Size -gt 0 -and $null -ne $disk.FreeSpace -and
+        $disk.FreeSpace -ge 0 -and $disk.FreeSpace -le $disk.Size) {
+        $diskValues.total = [long][math]::Floor($disk.Size / 1KB)
+        $diskValues.available = [long][math]::Floor($disk.FreeSpace / 1KB)
+        $diskValues.used_percent = [math]::Round(100 * (1 - $disk.FreeSpace / $disk.Size), 2)
+    } else { $warnings += 'System drive figures unavailable.' }
+    if ($os -and $os.TotalVisibleMemorySize -gt 0 -and $null -ne $os.FreePhysicalMemory -and
+        $os.FreePhysicalMemory -ge 0 -and $os.FreePhysicalMemory -le $os.TotalVisibleMemorySize) {
+        $memoryValues.total = [long]$os.TotalVisibleMemorySize
+        $memoryValues.available = [long]$os.FreePhysicalMemory
+        $memoryValues.used_percent = [math]::Round(100 * (1 - $os.FreePhysicalMemory / $os.TotalVisibleMemorySize), 2)
+    } else { $warnings += 'Memory figures unavailable.' }
+    try { $startupCount = @(Get-CimInstance -ClassName Win32_StartupCommand -ErrorAction Stop).Count }
+    catch { $startupCount = $null; $warnings += 'Startup entry count unavailable.' }
+    @{
+        schema_version = 1
+        platform = 'windows'
+        captured_at = [datetime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ', [Globalization.CultureInfo]::InvariantCulture)
+        system_disk_kb = $diskValues
+        memory_kb = $memoryValues
+        startup_entries = $startupCount
+        warnings = $warnings
+    } | ConvertTo-Json -Depth 3 -Compress
+}
+
 if ($env:OS -ne 'Windows_NT') { throw 'This entry point needs native Windows PowerShell or PowerShell on Windows.' }
+if ($Snapshot) {
+    if ($Balanced -or $Restore -or $Apply) { throw '-Snapshot is read-only; do not combine it with an optimization action.' }
+    Show-HealthSnapshot
+    return
+}
 if (($Balanced -and $Restore) -or ($Apply -and !$Balanced -and !$Restore)) {
     throw 'Choose one action: -Balanced or -Restore <backup>. Add -Apply only after reviewing the plan.'
 }

@@ -36,6 +36,12 @@ $env:OS = 'Windows_NT'
 $env:SystemDrive = 'C:'
 $env:LOCALAPPDATA = Join-Path ([IO.Path]::GetTempPath()) ("bento-opt-test-" + [guid]::NewGuid().ToString('N'))
 $entry = Join-Path (Split-Path -Parent $PSScriptRoot) 'optimize_windows.ps1'
+$snapshot = & $entry -Snapshot | ConvertFrom-Json
+if ($snapshot.platform -ne 'windows' -or $snapshot.startup_entries -ne 1 -or
+    $snapshot.memory_kb.available -ne 900000 -or $snapshot.system_disk_kb.available -ne (30GB / 1KB)) {
+    throw 'Read-only Windows snapshot schema or units were incorrect.'
+}
+if ($global:ShellBentoPowerFixture.writes -ne 0 -or (Test-Path -LiteralPath $env:LOCALAPPDATA)) { throw 'Snapshot wrote changes.' }
 & $entry -Balanced
 if ($global:ShellBentoPowerFixture.writes -ne 0 -or (Test-Path -LiteralPath $env:LOCALAPPDATA)) { throw 'Preview wrote changes.' }
 & $entry -Balanced -Apply -WhatIf

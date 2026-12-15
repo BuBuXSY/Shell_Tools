@@ -29,7 +29,7 @@ usage() {
   --install-deps 配合 --apply，用系统已有的软件源补齐缺失的 Git/Bash。
   --open        与 --apply 搭配，安装后打开交互菜单。
   --dir         默认 ~/.local/share/ShellBento。
-  --channel     stable = main；preview = PR #3 的 p0-p1-positioning。
+  --channel     stable = main；preview = 旧的 p0-p1-positioning 预览分支。
   --allow-openwrt-root 仅供只有 root 账号的 OpenWrt；与 --apply 配合。
   --help        显示帮助。
 
