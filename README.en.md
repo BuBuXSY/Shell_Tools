@@ -129,6 +129,22 @@ sudo ./system_self_heal.sh --rollback BACKUP_ID
 
 The action requires running TuneD, a verified original profile, and a local recommendation of `balanced`. Apply and undo both require typing `APPLY` in a terminal. ShellBento records intent before changing the profile, verifies it afterward, and checks resource status again. It attempts recovery on verification failure but will not overwrite an intervening change. Only the latest transaction can be undone. The private local log `/root/.shellbento-self-heal/audit.jsonl` records hostname, timestamp, version, change, and outcome; nothing is uploaded. This workflow does not install services, inspect remote hosts, or delete files.
 
+
+## 🌐 Read-only fleet checks
+
+Copy the [example inventory](examples/hosts.example.json) to your own `hosts.json`. Only list hosts you are authorized to inspect. Use configured OpenSSH aliases with already verified host keys. Store IDs, aliases and groups, not passwords, keys or commands.
+
+```bash
+# Validate and list selected hosts without connecting
+./remote_inspection.sh --inventory hosts.json --group lab
+# Opt in to read-only SSH and save a local JSON report
+./remote_inspection.sh --inventory hosts.json --collect --group lab --jobs 3 --format json > health-before.json
+# Compare new issues, repeats, and recoveries
+./remote_inspection.sh --inventory hosts.json --collect --group lab --baseline health-before.json --format csv
+```
+
+The controller needs Python 3 and OpenSSH (WSL works for Windows). Each selected host needs a ShellBento checkout at the default path, `~/.local/share/ShellBento`. This mode only runs the fixed JSON health snapshot. It does not deploy files, elevate privileges, accept new host keys, or discover other hosts. An inventory can contain up to 64 hosts, with three concurrent sessions and a 12-second per-host timeout by default. Exit codes: 0 for a valid plan or all healthy, 1 for an issue or unavailable reading, 2 for bad input. The default memory and system-disk thresholds are 90%. Use the same host IDs and thresholds when comparing. No automatic notifications or repairs are enabled; the legacy `--host` mode remains unchanged.
+
 ## 🏆 Why this toolbox?
 
 | ✨ Highlight | 🔧 How it works |

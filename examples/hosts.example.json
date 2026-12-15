@@ -1,0 +1,7 @@
+{
+  "schema_version": 1,
+  "hosts": [
+    {"id": "edge-a", "ssh_alias": "my-edge-a", "groups": ["edge", "lab"]},
+    {"id": "app-a", "ssh_alias": "my-app-a", "groups": ["app", "lab"]}
+  ]
+}
