@@ -1,0 +1,10 @@
+[Unit]
+Description=Check registered ShellBento hosts twice an hour
+
+[Timer]
+OnCalendar=*-*-* *:00,30:00
+RandomizedDelaySec=45s
+Persistent=false
+
+[Install]
+WantedBy=timers.target

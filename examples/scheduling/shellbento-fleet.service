@@ -1,0 +1,9 @@
+[Unit]
+Description=ShellBento read-only fleet check
+
+[Service]
+Type=oneshot
+UMask=0077
+NoNewPrivileges=yes
+TimeoutStartSec=1h10min
+ExecStart=/usr/bin/python3 %h/.local/share/ShellBento/lib/fleet_schedule.py --config %h/.config/shellbento/fleet-schedule.json --run
