@@ -4,7 +4,7 @@ set -euo pipefail
 
 usage() {
     cat <<'HELP'
-🍱 ShellBento · 新机终端向导（支持 Homebrew、APT、DNF、Pacman）
+🍱 ShellBento · 新机终端向导（支持 Homebrew、APT、DNF/YUM、Pacman、Zypper、APK）
   ./shell_tools.sh --setup-terminal
   ./shell_tools.sh --setup-terminal [--fastfetch] [--pokemonsay] [--oh-my-zsh] [--starship] [--apply]
 不加 --apply 的显式选项只显示计划。不自动改默认 shell，也不自动启动欢迎动画。
@@ -25,7 +25,10 @@ select_manager() {
                 printf 'unsupported\n'
             elif has apt-get; then printf 'apt\n'
             elif has dnf; then printf 'dnf\n'
+            elif has yum; then printf 'yum\n'
             elif has pacman; then printf 'pacman\n'
+            elif has zypper; then printf 'zypper\n'
+            elif has apk; then printf 'apk\n'
             else printf 'none\n'; fi ;;
         *) printf 'unsupported\n' ;;
     esac
@@ -39,7 +42,7 @@ install_pkg() {
             if brew list --versions "$pkg" >/dev/null 2>&1; then
                 warn "已安装但命令未在 PATH：$pkg"; return 1
             fi
-            brew install "$pkg" ;;
+            HOMEBREW_NO_AUTO_UPDATE=1 brew install "$pkg" ;;
         apt)
             if ! apt-cache show -- "$pkg" >/dev/null 2>&1; then
                 warn "APT 未找到 ${pkg}。先刷新软件包索引或按项目官方说明安装，向导不会添加第三方仓库。"
@@ -47,7 +50,10 @@ install_pkg() {
             fi
             sudo apt-get install -- "$pkg" ;;
         dnf) sudo dnf install -- "$pkg" ;;
+        yum) sudo yum install -- "$pkg" ;;
         pacman) sudo pacman -S --needed -- "$pkg" ;;
+        zypper) sudo zypper install -- "$pkg" ;;
+        apk) sudo apk add -- "$pkg" ;;
         *) warn "无法为 ${pkg} 检测到支持的包管理器，请先用官方说明手动安装。"; return 1 ;;
     esac
 }

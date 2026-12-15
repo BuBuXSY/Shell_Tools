@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### ✨ Added
 
+- The POSIX installer detects existing package managers and optionally installs only missing Git/Bash prerequisites, including OpenWrt HTTPS support, without adding repositories.
+
 - Added a preview-first `install.sh` for installing the toolbox into a new user directory without sudo or shell profile changes.
 
 - Router diagnostics now classify risk and emit recommendations; remote inspection now supports per-host JSON records including connection failures.

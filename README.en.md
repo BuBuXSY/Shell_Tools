@@ -17,16 +17,16 @@
 
 ## 📦 One download entry point
 
-Download and inspect first. Without `--apply`, the installer prints a plan without network or filesystem changes. Apply checks out Git into a new user directory; it never overwrites an existing directory, runs sudo, or changes shell profiles.
+Download and inspect first. The POSIX shell entry point prints the package manager and missing prerequisites without making changes. `--apply` checks out Git into a new user directory. Add `--install-deps` to approve installing missing Git/Bash from the configured repositories; interactive sessions ask again. Only dependency installation may use sudo. It does not add repositories, overwrite existing directories, or change shell profiles.
 
 ```bash
 curl -fsSLo install-shellbento.sh https://raw.githubusercontent.com/BuBuXSY/ShellBento/main/install.sh
 less install-shellbento.sh
-bash install-shellbento.sh --channel preview                  # preview only
-bash install-shellbento.sh --channel preview --apply --open   # install and open
+sh install-shellbento.sh --channel preview                  # preview only
+sh install-shellbento.sh --channel preview --apply --open   # install and open
 ```
 
-Without the preview channel, it uses `main`. The default location is `~/.local/share/ShellBento`; `--dir "$HOME/ShellBento"` selects a new location. Use Bash and Git on Linux, macOS, WSL, or OpenWrt. On native Windows, use the preview branch's PowerShell script instead.
+Without the preview channel, it uses `main`. The default location is `~/.local/share/ShellBento`; `--dir "$HOME/ShellBento"` selects a new location. Use `sh` on Linux, macOS, WSL, or OpenWrt. Root-only OpenWrt hosts require `--allow-openwrt-root`. If the configured repositories lack a package, install it manually; no fallback repositories are added. On native Windows, use the preview branch's PowerShell script instead.
 
 ## ⚡ Try it in one minute (read first, run second 👀)
 
@@ -73,7 +73,7 @@ Use `t` in the toolbox or `./shell_tools.sh --setup-terminal` on Linux, macOS, o
 ./shell_tools.sh --setup-terminal --fastfetch --pokemonsay --oh-my-zsh --starship
 ```
 
-Oh My Zsh uses `robbyrussell` on its own, with Git, Extract, suggestions, and syntax highlighting. When Starship is also selected, it is the only prompt. Existing custom prompts and the default login shell are left alone. Homebrew, APT, DNF, and Pacman are supported when the packages are available; no package sources are added. OpenWrt is excluded.
+Oh My Zsh uses `robbyrussell` on its own, with Git, Extract, suggestions, and syntax highlighting. When Starship is also selected, it is the only prompt. Existing custom prompts and the default login shell are left alone. Homebrew, APT, DNF/YUM, Pacman, Zypper, and APK are supported when the packages are available; no package sources are added. OpenWrt is excluded.
 
 On Windows, run `.\setup_terminal.ps1` to choose Fastfetch and/or Oh My Posh with a simple theme that does not need a Nerd Font. Explicit switches preview unless you add `-Apply`.
 

@@ -18,14 +18,16 @@
 
 ## 📦 统一下载入口
 
-适合 Linux、macOS 和 WSL；OpenWrt 需已有 Bash 与 Git。先下载查看，`--apply` 才把工具台装进用户目录；已有目录不会被覆盖。它不会提权、安装系统软件或改 shell 配置。
+适合 Linux、macOS、WSL 与 OpenWrt。入口可用 `sh` 启动：先显示包管理器与缺项，`--apply` 才检出工具台。缺 Git / Bash 时，须再加 `--install-deps` 才从本机已有源补齐；交互终端会再确认。不添加软件源，也不改 shell 配置。
 
 ```bash
 curl -fsSLo install-shellbento.sh https://raw.githubusercontent.com/BuBuXSY/ShellBento/main/install.sh
 less install-shellbento.sh
-bash install-shellbento.sh --channel preview                  # 只读计划，不联网
-bash install-shellbento.sh --channel preview --apply --open   # 检出预览版，再打开菜单
+sh install-shellbento.sh --channel preview                  # 只读计划，不联网
+sh install-shellbento.sh --channel preview --apply --open   # 检出预览版，再打开菜单
 ```
+
+普通电脑请以普通用户运行，补依赖时才会按需调用 sudo；OpenWrt 若只有 root，须明确加 `--allow-openwrt-root`。没有对应包管理器或当前源缺包，会停止并提示，不切源。
 
 不带 `--channel preview` 时使用 `main`；`--open` 可省略。默认位置为 `~/.local/share/ShellBento`，可用 `--dir "$HOME/ShellBento"` 指定新目录。Windows 原生用 PowerShell，不使用 Bash 安装入口；预览版的 `setup_terminal.ps1` 可独立选择 Fastfetch / Oh My Posh。
 
@@ -61,7 +63,7 @@ Linux / macOS / WSL：在 ShellBento 工具台按 `t`，或运行 `./shell_tools
 # 上面只预览；确认后，带原来的选项并追加 --apply
 ```
 
-Oh My Zsh 单选使用 `robbyrussell`，加载 `git`、`extract`、自动建议和语法高亮；同时选 Starship 时仅由 Starship 提供提示符。向导保留既有主题和配置，不改默认 Shell。Homebrew、APT、DNF、Pacman 某些版本可能没有所选软件包，向导会报告缺项，不添加软件源。OpenWrt 不提供这个向导。
+Oh My Zsh 单选使用 `robbyrussell`，加载 `git`、`extract`、自动建议和语法高亮；同时选 Starship 时仅由 Starship 提供提示符。向导保留既有主题和配置，不改默认 Shell。Homebrew、APT、DNF/YUM、Pacman、Zypper、APK 某些版本可能没有所选软件包，向导会报告缺项，不添加软件源。OpenWrt 不提供这个向导。
 
 Windows 在 PowerShell 运行 `.\setup_terminal.ps1`，可勾选 WinGet 安装 Fastfetch / Oh My Posh（附普通字体可用的主题）。明确选项不带 `-Apply` 时同样只预览：
 
