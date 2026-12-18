@@ -63,6 +63,12 @@ SH
     [[ "$output" == *"仅预览"* ]]
     [ "$(cat "$TEST_HOME/.zshrc")" = "export BEFORE=1" ]
     [ ! -e "$TEST_HOME/.oh-my-zsh" ]
+    run env -u ZDOTDIR HOME="$TEST_HOME" PATH="$TEST_BIN:$PATH" "$REPO_ROOT/shell_tools.sh" --setup-terminal --zsh-plugins --powerlevel10k --plan
+    [ "$status" -eq 0 ]
+    [[ "$output" == *Powerlevel10k* && "$output" == *zsh-completions* && "$output" == *"仅预览"* ]]
+    run env -u ZDOTDIR HOME="$TEST_HOME" PATH="$TEST_BIN:$PATH" "$REPO_ROOT/shell_tools.sh" --setup-terminal --zsh-plugins --plan --apply
+    [ "$status" -eq 2 ]
+    [ ! -e "$TEST_HOME/git.trace" ]
     run "$REPO_ROOT/shell_tools.sh" --setup-terminal --apply
     [ "$status" -eq 2 ]
 }

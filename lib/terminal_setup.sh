@@ -6,9 +6,9 @@ usage() {
     cat <<'HELP'
 🍱 ShellBento · 新机终端向导（支持 Homebrew、APT、DNF/YUM、Pacman、Zypper、APK）
   ./shell_tools.sh --setup-terminal
-  ./shell_tools.sh --setup-terminal [--fastfetch] [--pokemonsay] [--oh-my-zsh] [--zsh-plugins] [--fzf] [--starship|--powerlevel10k] [--apply]
+  ./shell_tools.sh --setup-terminal [--fastfetch] [--pokemonsay] [--oh-my-zsh] [--zsh-plugins] [--fzf] [--starship|--powerlevel10k] [--plan|--apply]
   --zsh-plugins / --powerlevel10k 会同时选择 Oh My Zsh；--fzf 只安装命令。
-不加 --apply 的显式选项只显示计划。不自动改默认 shell，也不自动启动欢迎动画。
+--plan 或不加 --apply 的显式选项只显示计划。不自动改默认 shell，也不自动启动欢迎动画。
 HELP
 }
 has() { command -v "$1" >/dev/null 2>&1; }
@@ -325,7 +325,7 @@ SH
     printf 'Pokemonsay：%s/pokemonsay（如未在 PATH 中，可用完整路径）\n' "$bin"
 }
 
-fast=0 poke=0 omz=0 extras=0 fzf=0 star=0 p10k=0 apply=0 interactive=0 explicit=0
+fast=0 poke=0 omz=0 extras=0 fzf=0 star=0 p10k=0 plan=0 apply=0 interactive=0 explicit=0
 if [[ $# -eq 0 && -t 0 && -t 1 ]]; then
     interactive=1
     ask '📊 安装 Fastfetch？' && fast=1
@@ -348,12 +348,14 @@ while (( $# )); do
         --fzf) fzf=1; explicit=1 ;;
         --powerlevel10k) omz=1; p10k=1; explicit=1 ;;
         --starship) star=1; explicit=1 ;;
+        --plan) plan=1 ;;
         --apply) apply=1 ;;
         --help|-h) usage; exit 0 ;;
         *) warn "未知参数：$1"; usage >&2; exit 2 ;;
     esac
     shift
 done
+if (( plan && apply )); then warn '--plan 和 --apply 不能同时使用'; exit 2; fi
 if (( apply && ! explicit )); then warn '--apply 需要明确选中至少一项'; exit 2; fi
 if (( ! fast && ! poke && ! omz && ! star && ! fzf )); then usage; exit 0; fi
 check_theme_selection || exit 2

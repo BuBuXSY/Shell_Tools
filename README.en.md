@@ -15,6 +15,8 @@
 
 🌐 [中文说明](README.md)
 
+[🖥️ Terminal setup and plugins](#terminal-setup)
+
 ## 🚀 Quick start
 
 New certificates issued by `install_cert.sh` use ECDSA P-384 (`ec-384`) by default. Use `sudo ./install_cert.sh --keylength ec-256` for compatibility. Existing renewals retain their configured key type. P-384 is not post-quantum; configure and verify hybrid TLS key exchange separately at the public HTTPS endpoint.
@@ -83,18 +85,30 @@ Press `o` or run `./shell_tools.sh --optimize`. It reads local CPU, memory, stor
 
 For Bash, add `--apply` to a single selected action and enter `APPLY`. Use `--optimize --restore <backup-directory>` to preview undo; add `--apply` to confirm. The Windows undo command is `.\optimize_windows.ps1 -Restore <backup-file> -Apply`. Restore refuses settings that changed after the backup. OpenWrt previews check for pending SQM changes, flow offload, and a live queue; blocked previews explain why without writing anything. For router changes, stay connected over LAN or console and compare loaded latency and throughput before/after.
 
+<a id="terminal-setup"></a>
+
 ### 🖥️ Optional terminal setup
 
-Use `t` in the toolbox or `./shell_tools.sh --setup-terminal` on Linux, macOS, or WSL. Select Fastfetch, Pokemonsay, Oh My Zsh, curated plugins, fzf, or a prompt. Explicit switches only preview unless you add `--apply`.
+**Starting fresh? Preview, then apply.** Run these from your checkout on Linux, macOS, or WSL, or press `t` in the toolbox for the interactive wizard.
 
 ```bash
-./shell_tools.sh --setup-terminal --fastfetch --pokemonsay --zsh-plugins --fzf --starship
-./shell_tools.sh --setup-terminal --zsh-plugins --powerlevel10k
+# 1. Review the plan without changing your machine
+./shell_tools.sh --setup-terminal --zsh-plugins --fzf --starship --plan
+# 2. If the plan looks right, apply as a normal user; reopen Zsh afterward
+./shell_tools.sh --setup-terminal --zsh-plugins --fzf --starship --apply
+# Prefer Powerlevel10k? Preview this alternative instead of Starship
+./shell_tools.sh --setup-terminal --zsh-plugins --powerlevel10k --plan
 ```
 
-`--oh-my-zsh` uses the `robbyrussell` prompt with `git` and `extract`. Select `--zsh-plugins` for `cp`, `command-not-found`, `zsh-autosuggestions`, `zsh-completions`, and `zsh-syntax-highlighting`. Completion definitions are available before Oh My Zsh initializes completion; syntax highlighting loads last. `--fzf` installs only the executable without changing key bindings. Choose Starship or Powerlevel10k, not both.
+| Option | What it does |
+|---|---|
+| `--oh-my-zsh` | Framework with `git`, `extract`, and the default `robbyrussell` prompt |
+| `--zsh-plugins` | Includes the framework and enables `cp`, `command-not-found`, `zsh-autosuggestions`, `zsh-completions`, and `zsh-syntax-highlighting`. Completion definitions are available before the framework initializes completion; syntax highlighting loads last. |
+| `--fzf` | Installs just the fuzzy finder executable, without changing key bindings or completion |
+| `--starship` / `--powerlevel10k` | Choose one prompt; Powerlevel10k also selects Oh My Zsh |
+| `--fastfetch` / `--pokemonsay` | Independently installable; not added to shell startup |
 
-New Oh My Zsh, external plugin, and Powerlevel10k installations use pinned commits from their official Git repositories. The wizard does not update existing installations, load downloaded code during installation, or change your login shell. It only migrates an exact match for its old generated profile and backs up files before changing them. Bring your own active prompt or independent `compinit` configuration? Integrate manually instead. Homebrew, APT, DNF/YUM, Pacman, Zypper, and APK are supported when the packages are available; no package sources are added. OpenWrt is excluded.
+**Already customized Zsh? Keep your setup.** Existing installations are never pulled or updated. ShellBento only migrates a byte-for-byte match for its old generated profile and creates backups. If you already have a custom prompt or separate `compinit` setup, integrate manually. For fzf alone, run `./shell_tools.sh --setup-terminal --fzf --apply`. New framework, plugin, and Powerlevel10k checkouts use pinned commits from their official projects. Installation does not load downloaded code or change your login shell. Homebrew, APT, DNF/YUM, Pacman, Zypper, and APK are supported where packages are available. No software sources are added. This wizard does not support OpenWrt.
 
 On Windows, run `.\setup_terminal.ps1` to choose Fastfetch and/or Oh My Posh with a simple theme that does not need a Nerd Font. Explicit switches preview unless you add `-Apply`.
 
