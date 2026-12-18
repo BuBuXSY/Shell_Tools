@@ -17,6 +17,8 @@
 
 ## 🚀 Quick start
 
+New certificates issued by `install_cert.sh` use ECDSA P-384 (`ec-384`) by default. Use `sudo ./install_cert.sh --keylength ec-256` for compatibility. Existing renewals retain their configured key type. P-384 is not post-quantum; configure and verify hybrid TLS key exchange separately at the public HTTPS endpoint.
+
 **🐧 Linux / macOS / WSL / OpenWrt:** download the stable entry point from `main`, clone the toolbox, and open its menu. Press `o` for the read-only system check.
 
 ```sh
@@ -200,7 +202,7 @@ These tools read only the local files you select. They do not connect over SSH, 
 | --- | --- | --- |
 | `kernel_optimization.sh` | ⭐ Linux kernel & network tuning | root; server scenes; `--plan` preview, backup & recovery |
 | `Auto_Upgrade_Nginx.sh` | ⭐ Build / upgrade Nginx from source | root; official signature check; transactional rollback |
-| `install_cert.sh` | 🔐 Issue, renew & deploy SSL certs | root; pinned & verified acme.sh |
+| `install_cert.sh` | 🔐 Issue, renew & deploy SSL certs | root; pinned & verified acme.sh; new issuance defaults to ECDSA P-384 |
 | `update_frp.sh` | 🚇 Install, update, uninstall FRP | OpenWrt / Linux; first install does not auto-start |
 | `update_Country.sh` | 🌏 Update GeoIP Country.mmdb | Conditional download; atomic swap |
 | `cleanup_junk.sh` | 🧹 Junk & cache cleanup | Preview by default; age/size based |
