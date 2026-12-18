@@ -85,13 +85,16 @@ For Bash, add `--apply` to a single selected action and enter `APPLY`. Use `--op
 
 ### 🖥️ Optional terminal setup
 
-Use `t` in the toolbox or `./shell_tools.sh --setup-terminal` on Linux, macOS, or WSL. Select Fastfetch, Pokemonsay, Oh My Zsh, or Starship independently. Explicit switches only preview unless you add `--apply`.
+Use `t` in the toolbox or `./shell_tools.sh --setup-terminal` on Linux, macOS, or WSL. Select Fastfetch, Pokemonsay, Oh My Zsh, curated plugins, fzf, or a prompt. Explicit switches only preview unless you add `--apply`.
 
 ```bash
-./shell_tools.sh --setup-terminal --fastfetch --pokemonsay --oh-my-zsh --starship
+./shell_tools.sh --setup-terminal --fastfetch --pokemonsay --zsh-plugins --fzf --starship
+./shell_tools.sh --setup-terminal --zsh-plugins --powerlevel10k
 ```
 
-Oh My Zsh uses `robbyrussell` on its own, with Git, Extract, suggestions, and syntax highlighting. When Starship is also selected, it is the only prompt. Existing custom prompts and the default login shell are left alone. Homebrew, APT, DNF/YUM, Pacman, Zypper, and APK are supported when the packages are available; no package sources are added. OpenWrt is excluded.
+`--oh-my-zsh` uses the `robbyrussell` prompt with `git` and `extract`. Select `--zsh-plugins` for `cp`, `command-not-found`, `zsh-autosuggestions`, `zsh-completions`, and `zsh-syntax-highlighting`. Completion definitions are available before Oh My Zsh initializes completion; syntax highlighting loads last. `--fzf` installs only the executable without changing key bindings. Choose Starship or Powerlevel10k, not both.
+
+New Oh My Zsh, external plugin, and Powerlevel10k installations use pinned commits from their official Git repositories. The wizard does not update existing installations, load downloaded code during installation, or change your login shell. It only migrates an exact match for its old generated profile and backs up files before changing them. Bring your own active prompt or independent `compinit` configuration? Integrate manually instead. Homebrew, APT, DNF/YUM, Pacman, Zypper, and APK are supported when the packages are available; no package sources are added. OpenWrt is excluded.
 
 On Windows, run `.\setup_terminal.ps1` to choose Fastfetch and/or Oh My Posh with a simple theme that does not need a Nerd Font. Explicit switches preview unless you add `-Apply`.
 

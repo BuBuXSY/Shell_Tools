@@ -87,14 +87,17 @@ cd ShellBento
 
 ### 🖥️ 新机终端向导
 
-Linux / macOS / WSL：在 ShellBento 工具台按 `t`，或运行 `./shell_tools.sh --setup-terminal`。单独勾选 Fastfetch、Pokemonsay、Oh My Zsh 和 Starship，核对计划后才安装。
+Linux / macOS / WSL：在 ShellBento 工具台按 `t`，或运行 `./shell_tools.sh --setup-terminal`。单独勾选 Fastfetch、Pokemonsay、Oh My Zsh、精选插件、fzf 和提示符，核对计划后才安装。
 
 ```bash
-./shell_tools.sh --setup-terminal --fastfetch --pokemonsay --oh-my-zsh --starship
+./shell_tools.sh --setup-terminal --fastfetch --pokemonsay --zsh-plugins --fzf --starship
+./shell_tools.sh --setup-terminal --zsh-plugins --powerlevel10k
 # 上面只预览；确认后，带原来的选项并追加 --apply
 ```
 
-Oh My Zsh 单选使用 `robbyrussell`，加载 `git`、`extract`、自动建议和语法高亮；同时选 Starship 时仅由 Starship 提供提示符。向导保留既有主题和配置，不改默认 Shell。Homebrew、APT、DNF/YUM、Pacman、Zypper、APK 某些版本可能没有所选软件包，向导会报告缺项，不添加软件源。OpenWrt 不提供这个向导。
+单选 `--oh-my-zsh` 只加载 `git`、`extract`，提示符默认 `robbyrussell`。选择 `--zsh-plugins` 还会启用 `cp`、`command-not-found`、`zsh-autosuggestions`、`zsh-completions` 与 `zsh-syntax-highlighting`。向导先把补全定义加入搜索路径，再由 Oh My Zsh 初始化；语法高亮最后加载。选 `--fzf` 只安装命令，不绑键。Starship 和 Powerlevel10k 只能选一个；已有的自定义主题不会被覆盖。
+
+新安装的 Oh My Zsh、外部插件与 Powerlevel10k 来自官方 Git 仓库的固定提交；已安装组件不拉取更新。向导不在安装时加载插件、不改默认 Shell。只迁移能逐字识别的旧版 ShellBento 生成文件，并在修改前备份；发现已有提示符或独立的 `compinit` 配置时，请手动接入。Homebrew、APT、DNF/YUM、Pacman、Zypper、APK 某些版本可能没有所选软件包，向导会报告缺项，不添加软件源。OpenWrt 不提供这个向导。
 
 Windows 在 PowerShell 运行 `.\setup_terminal.ps1`，可勾选 WinGet 安装 Fastfetch / Oh My Posh（附普通字体可用的主题）。明确选项不带 `-Apply` 时同样只预览：
 
