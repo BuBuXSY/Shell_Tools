@@ -67,6 +67,7 @@ ACME_SH_VERSION="${ACME_SH_VERSION:-3.1.3}"
 ACME_SH_SHA256="${ACME_SH_SHA256:-}"
 NGINX_RELOAD_MODE=""
 PLAN_ONLY=0
+CERT_KEY_LENGTH="ec-384"
 
 # Verify that the running Nginx configuration uses the files acme.sh just
 # installed.  A successful acme.sh install/reload alone is not sufficient:
@@ -101,7 +102,7 @@ show_help() {
     cat <<EOF
 SSL 证书自动化管理工具
 
-用法: $0 [--plan|--help]
+用法: $0 [--keylength ec-384|ec-256] [--plan|--help]
 
 该工具使用交互式流程选择 CA、证书操作、域名和 DNS 验证方式。
 签发、续期和部署证书需要 root 权限。
@@ -110,6 +111,8 @@ SSL 证书自动化管理工具
 选项:
   -h, --help    显示帮助信息
   --plan        只读检查现有证书、部署目录和 Nginx 配置
+  --keylength   仅用于新签发：默认 ec-384（P-384）；可选 ec-256（P-256）。
+                不改变已有证书的续期曲线；P-384 不是抗量子算法。
 EOF
 }
 
@@ -883,13 +886,13 @@ verify_dns_record() {
 
 # 申请证书 - 修复版
 issue_certificate() {
-    log "INFO" "开始申请证书: $DOMAIN"
+    log "INFO" "开始申请证书: $DOMAIN（ECDSA: $CERT_KEY_LENGTH）"
     
     if [[ "$DNS_METHOD" == "api" ]]; then
         # 使用 DNS API 自动验证
         log "INFO" "使用 DNS API 自动验证: $DNS_PROVIDER"
         
-        if acme.sh --issue --dns "$DNS_PROVIDER" --keylength ec-256 -d "$DOMAIN" >/dev/null 2>&1; then
+        if acme.sh --issue --dns "$DNS_PROVIDER" --keylength "$CERT_KEY_LENGTH" -d "$DOMAIN" >/dev/null 2>&1; then
             log "SUCCESS" "证书申请成功（DNS API 验证）"
         else
             error_exit "证书申请失败（DNS API 验证）"
@@ -906,7 +909,7 @@ issue_certificate() {
         echo -n "按 [Enter] 生成 DNS 验证记录..."
         read -r
 
-        acme.sh --issue --dns -d "$DOMAIN" --keylength ec-256 \
+        acme.sh --issue --dns -d "$DOMAIN" --keylength "$CERT_KEY_LENGTH" \
             --yes-I-know-dns-manual-mode-enough-go-ahead-please || true
 
         echo ""
@@ -1202,15 +1205,24 @@ EOF
 
 # 主函数
 main() {
-    if [[ $# -gt 0 ]]; then
+    while [[ $# -gt 0 ]]; do
         case "$1" in
             -h|--help)
                 show_help
                 exit 0
                 ;;
             --plan)
-                [[ $# -eq 1 ]] || { show_help >&2; exit 2; }
                 PLAN_ONLY=1
+                ;;
+            --keylength)
+                case "${2:-}" in
+                    ec-384|ec-256) CERT_KEY_LENGTH="$2" ;;
+                    *)
+                        printf '❌ --keylength 只接受 ec-384 或 ec-256。\n' >&2
+                        exit 2
+                        ;;
+                esac
+                shift
                 ;;
             *)
                 echo -e "${RED}${ERROR} 未知参数: $1${RESET}" >&2
@@ -1218,7 +1230,8 @@ main() {
                 exit 2
                 ;;
         esac
-    fi
+        shift
+    done
 
     if [[ "$PLAN_ONLY" -eq 1 ]]; then
         printf 'SSL 证书部署预览\n部署目录: %s\nacme.sh 主目录: %s\n' "$CERT_DIR" "$ACME_HOME"
@@ -1232,6 +1245,7 @@ main() {
         else
             printf 'Nginx 配置: 未安装\n'
         fi
+        printf '新签发 ECDSA: %s（不改变已有证书的续期曲线）\n' "$CERT_KEY_LENGTH"
         printf '手动 DNS 模式不能无人值守续期；DNS API 模式才会创建自动续期任务。\n'
         return 0
     fi

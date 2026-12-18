@@ -494,6 +494,7 @@ export WEBHOOK_URL="https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=xxx"
 
 ## 🧷 关键运行语义
 
+- `install_cert.sh` 新签发默认使用 ECDSA P-384（`ec-384`）；有兼容需求时可用 `sudo ./install_cert.sh --keylength ec-256`。普通续期不迁移既有证书曲线。P-384 不是抗量子算法；混合 TLS 密钥交换由浏览器连接的 HTTPS 入口单独配置和验证。
 - `install_cert.sh` 默认从官方 tag 下载 `acme.sh 3.1.3`，并校验 SHA-256 `efd12b265252f8875269960b6b31830731ccce2b3e6ff8e7ecfbee21fde35ab4`。覆盖 `ACME_SH_VERSION` 时必须同时提供对应的 `ACME_SH_SHA256`，否则拒绝安装。
 - `Auto_Upgrade_Nginx.sh` 会校验 Nginx 官方源码签名及签名者固定指纹。默认 OpenSSL 4.1.1、`--openssl lts` 对应的 3.5.10、PCRE2 和 zlib 使用固定发布包 SHA-256。其余显式指定的 OpenSSL 版本先解析官方 tag。每次构建查询静态模块上游版本。NDK、headers-more、set-misc、ngx_cache_purge 和 njs 取最高的正式数字版本标签，ngx_brotli 和 GeoIP2 取上游默认分支最新提交。Brotli 库沿用 ngx_brotli 指定的子模块提交。下载时校验本次解析出的提交，实际提交写入构建清单。查询失败会停止升级。
 - `update_frp.sh` 首次安装会生成权限为 `0600` 的本地回环占位配置并注册服务，但不会 enable/start。请先更换 token 或 OIDC、核对地址和端口、执行 `frpc verify -c /etc/frp/frpc.toml` 或 `frps verify -c /etc/frp/frps.toml`，再手动启动；升级已有安装时保留原服务启用/运行状态，失败则回滚事务。
