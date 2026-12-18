@@ -886,7 +886,7 @@ verify_dns_record() {
 
 # 申请证书 - 修复版
 issue_certificate() {
-    log "INFO" "开始申请证书: $DOMAIN（ECDSA: $CERT_KEY_LENGTH）"
+    log "INFO" "开始申请证书: ${DOMAIN}（ECDSA: $CERT_KEY_LENGTH）"
     
     if [[ "$DNS_METHOD" == "api" ]]; then
         # 使用 DNS API 自动验证
