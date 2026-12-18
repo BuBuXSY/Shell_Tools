@@ -16,6 +16,8 @@
   <img src="assets/demo-terminal.svg" alt="ShellBento 终端演示：工具台仪表盘与 --plan 预览" width="100%" />
 </p>
 
+[🖥️ 终端美化与插件](#terminal-setup)
+
 ## 🚀 快速开始
 
 **🐧 Linux / macOS / WSL / OpenWrt**：从 `main` 下载入口、检出工具箱并打开菜单。菜单里按 `o` 做只读体检。
@@ -85,16 +87,30 @@ cd ShellBento
 # 撤销：.\optimize_windows.ps1 -Restore <输出的备份文件> -Apply
 ```
 
+<a id="terminal-setup"></a>
+
 ### 🖥️ 新机终端向导
 
-Linux / macOS / WSL：在 ShellBento 工具台按 `t`，或运行 `./shell_tools.sh --setup-terminal`。单独勾选 Fastfetch、Pokemonsay、Oh My Zsh 和 Starship，核对计划后才安装。
+**新机首选：先预览，再应用。** Linux / macOS / WSL 在仓库目录按下列命令运行，或在工具台按 `t` 交互勾选。
 
 ```bash
-./shell_tools.sh --setup-terminal --fastfetch --pokemonsay --oh-my-zsh --starship
-# 上面只预览；确认后，带原来的选项并追加 --apply
+# 1. 先看将装什么，不改本机
+./shell_tools.sh --setup-terminal --zsh-plugins --fzf --starship --plan
+# 2. 确认后，再用普通用户应用；生效于下次打开 Zsh
+./shell_tools.sh --setup-terminal --zsh-plugins --fzf --starship --apply
+# 更喜欢 Powerlevel10k？先预览这个替代方案（不和 Starship 同选）
+./shell_tools.sh --setup-terminal --zsh-plugins --powerlevel10k --plan
 ```
 
-Oh My Zsh 单选使用 `robbyrussell`，加载 `git`、`extract`、自动建议和语法高亮；同时选 Starship 时仅由 Starship 提供提示符。向导保留既有主题和配置，不改默认 Shell。Homebrew、APT、DNF/YUM、Pacman、Zypper、APK 某些版本可能没有所选软件包，向导会报告缺项，不添加软件源。OpenWrt 不提供这个向导。
+| 选项 | 会做什么 |
+|---|---|
+| `--oh-my-zsh` | 基础框架与 `git`、`extract`，默认主题 `robbyrussell` |
+| `--zsh-plugins` | 含框架，另启用 `cp`、`command-not-found`、`zsh-autosuggestions`、`zsh-completions` 和 `zsh-syntax-highlighting`；先挂载补全定义，再由框架初始化，语法高亮最后加载 |
+| `--fzf` | 只装模糊搜索命令，不绑键或注入补全 |
+| `--starship` / `--powerlevel10k` | 任选其一；Powerlevel10k 会同时选择 Oh My Zsh |
+| `--fastfetch` / `--pokemonsay` | 可独立安装，不默认加入启动动画 |
+
+**已有配置：默认保留。** 已安装组件不拉取更新；只有能逐字识别的旧版 ShellBento 生成文件才会备份后迁移。若已有自定义提示符或独立 `compinit`，向导会停止接入，请手动合并；只想装 fzf 可单独运行 `./shell_tools.sh --setup-terminal --fzf --apply`。新下载的框架、插件和 Powerlevel10k 使用官方仓库固定提交；安装过程不加载下载的代码、不改默认 Shell。支持 Homebrew、APT、DNF/YUM、Pacman、Zypper、APK，不自动加源；OpenWrt 不提供此向导。
 
 Windows 在 PowerShell 运行 `.\setup_terminal.ps1`，可勾选 WinGet 安装 Fastfetch / Oh My Posh（附普通字体可用的主题）。明确选项不带 `-Apply` 时同样只预览：
 

@@ -15,6 +15,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### ✨ Added
 
+- Add an opt-in Oh My Zsh plugin pack, optional fzf CLI, and Powerlevel10k as an alternative to Starship in the terminal setup wizard.
+
 - Added device-aware optimization previews and explicit, reversible actions for an existing OpenWrt SQM queue, Linux TuneD, macOS Finder preferences, and Windows power plans.
 
 - The POSIX installer detects existing package managers and optionally installs only missing Git/Bash prerequisites, including OpenWrt HTTPS support, without adding repositories.
